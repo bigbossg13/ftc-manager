@@ -1,4 +1,4 @@
-/* Headless autoplay: node tools/smoke.js [careers] [seasons] [qual|league]
+/* Headless autoplay: node tools/smoke.js [careers] [seasons] [qual|league] [difficulty] [region]
    Loads the game scripts without a browser and plays whole careers with a
    simple bot, to catch crashes and to eyeball balance. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -52,7 +52,7 @@ function playEvent() {
 }
 
 for (let c = 0; c < careers; c++) {
-  C.newGame({ name: 'Bots', number: 4242, difficulty: process.argv[5] || 'normal', format, seed: 1000 + c * 77 });
+  C.newGame({ name: 'Bots', number: 4242, difficulty: process.argv[5] || 'normal', format, region: process.argv[6], seed: 1000 + c * 77 });
   for (let s = 0; s < seasons; s++) {
     let guard = 0;
     while (G.state.phase !== 'review' && guard++ < 60) {

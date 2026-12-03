@@ -17,27 +17,32 @@
     D.SUBS.forEach((s) => { subs[s.id] = { concept: s.concepts[1].id, level: 0, progress: 0, active: false }; });
     return { subs, rel: 70, used: {} };
   }
+  /** The team's home region. Saves from before regions existed get a neutral one. */
+  C.region = function () {
+    const st = G.state;
+    return D.homeRegion(st.region) || { id: 'home', name: 'Home', format: st.format || 'qual', strength: 0, worlds: 5, travel: 1, sponsors: 1, desc: '' };
+  };
   function calendar(format) {
-    const w = D.WEEKS;
+    const w = D.WEEKS, R = C.region(), fee = (n) => Math.round(n * R.travel / 10) * 10;
     const first = format === 'league' ? [
-      { week: w.meets[0], type: 'meet', name: 'League Meet 1', fee: 40 },
-      { week: w.meets[1], type: 'meet', name: 'League Meet 2', fee: 40 },
-      { week: w.meets[2], type: 'meet', name: 'League Meet 3', fee: 40 },
-      { week: w.league, type: 'league', name: 'League Tournament', fee: 150 },
+      { week: w.meets[0], type: 'meet', name: 'League Meet 1', fee: fee(40) },
+      { week: w.meets[1], type: 'meet', name: 'League Meet 2', fee: fee(40) },
+      { week: w.meets[2], type: 'meet', name: 'League Meet 3', fee: fee(40) },
+      { week: w.league, type: 'league', name: 'League Tournament', fee: fee(150) },
     ] : [
-      { week: w.q1, type: 'qual', name: 'Autumn Qualifier', fee: 150 },
-      { week: w.q2, type: 'qual', name: 'Winter Qualifier', fee: 150 },
+      { week: w.q1, type: 'qual', name: 'Autumn Qualifier', fee: fee(150) },
+      { week: w.q2, type: 'qual', name: 'Winter Qualifier', fee: fee(150) },
     ];
     return first.concat([
-      { week: w.regional, type: 'regional', name: 'Regional Championship', fee: 400, need: 'qualRegional' },
-      { week: w.worlds, type: 'worlds', name: 'World Championship', fee: 3500, need: 'qualWorlds' },
+      { week: w.regional, type: 'regional', name: R.id === 'home' ? 'Regional Championship' : R.name + ' Championship', fee: fee(400), need: 'qualRegional' },
+      { week: w.worlds, type: 'worlds', name: 'World Championship', fee: fee(3500), need: 'qualWorlds' },
     ]);
   }
   function makeOffers(st) {
     const names = U.shuffle(D.SPONSORS).slice(0, 5);
     return names.map((name, i) => {
       const minRep = Math.round(U.clamp(st.team.rep - 8 + i * 11 + U.bell() * 5, 0, 95));
-      return { name, minRep, amount: Math.round((250 + Math.pow(minRep, 1.15) * 20) / 50) * 50 };
+      return { name, minRep, amount: Math.round((250 + Math.pow(minRep, 1.15) * 20) * C.region().sponsors / 50) * 50 };
     });
   }
   function makeMentors() {
@@ -86,9 +91,11 @@
 
   C.newGame = function (opts) {
     const diff = D.DIFFICULTY[opts.difficulty] || D.DIFFICULTY.normal;
+    const region = D.homeRegion(opts.region) || null;
     const st = (G.state = {
+      region: region ? region.id : null,
       v: 4, seed: (opts.seed || Date.now()) >>> 0, difficulty: opts.difficulty,
-      mode: opts.mode === 'single' ? 'single' : 'career', format: opts.format === 'league' ? 'league' : 'qual', order: [],
+      mode: opts.mode === 'single' ? 'single' : 'career', format: (region ? region.format : opts.format) === 'league' ? 'league' : 'qual', order: [],
       banners: [], compass: null, vendor: [], perks: {}, league: null,
       team: { name: opts.name || 'Robo Rookies', number: opts.number || 31415, rep: diff.rep, money: diff.money },
       season: 1, year: 2022, week: 0, month: 0, period: 'pre', hoursMod: 0, phase: 'play', game: null, kickoff: false,
@@ -106,7 +113,7 @@
     st.lastRobot = diff.veteran ? { game: U.pick(D.SIM).id, perf: { speed: 72, intake: 70, scorer: 70, endgame: 66, auto: 64, rel: 86 } } : null;
     (diff.skills || []).forEach((id) => { st.research.done[id] = 1; });
     D.PARTS.forEach((p) => { st.inventory[p.id] = (D.STARTER_PARTS[p.id] || 0) * (diff.parts || 1); });
-    st.world = G.World.create(st.team.number);
+    st.world = G.World.create(st.team.number, region ? region.strength : 0);
     if (st.mode === 'single') {
       const g = D.game(opts.game) || D.GAMES[0];
       st.order = [g.id];
@@ -469,11 +476,12 @@
     else if (cal.type === 'regional') {
       const sorted = st.world.teams.slice().sort((a, b) => (b.qr ? 1000 : 0) + b.rating - (a.qr ? 1000 : 0) - a.rating);
       entries = sorted.slice(0, 31).map((t) => W.entry(t, st.week));
-    } else entries = W.elite(39).map((t) => W.entry(t, st.week));
+    } else entries = W.elite(39, C.region().name).map((t) => W.entry(t, st.week));
     entries.push({ id: 'P', num: st.team.number, name: st.team.name, isPlayer: true });
     st.event = G.Event.create(cal.type, cal.name, U.shuffle(entries), carried);
     st.event.scouts = C.scouts();
     st.event.calWeek = cal.week;
+    if (cal.type === 'regional') st.event.slots = C.region().worlds;
     C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(cal.fee) + '.');
   }
 
@@ -763,7 +771,7 @@
         st.flags[flag] = true;
         const gift = first ? 500 : 2500;
         C.earn(gift);
-        C.news('Qualified for the ' + (first ? 'Regional Championship' : 'World Championship') + '! Supporters chip in ' + U.money(gift) + '.');
+        C.news('Qualified for the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '! Supporters chip in ' + U.money(gift) + '.');
       }
     }
     const partners = s.seed > 0 ? (ev.alliances[s.seed - 1] || []).filter((id) => id !== 'P').map((id) => { const t = G.Event.team(ev, id); return t.num + ' ' + t.name; }) : [];
@@ -779,7 +787,7 @@
       if (insp) lines.push('The judges gave you the Inspire Award, the top honour at the event.');
       if (s.awards.length > (insp ? 1 : 0)) lines.push('Awards: ' + s.awards.join(', ') + '.');
       lines.push('Reputation +' + Math.round(rep * mult) + '. A new banner hangs on the Season screen.');
-      if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' + (first ? 'Regional' : 'World') + ' Championship!');
+      if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '!');
       congrats({ kind: ev.type === 'worlds' && won ? 'worldChamp' : insp ? 'inspire' : 'win',
         title: ev.type === 'worlds' && won ? 'World Champions!' : won && insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
     }

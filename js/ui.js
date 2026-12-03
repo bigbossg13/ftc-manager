@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const U = G.U, D = G.Data, C = G.Career, E = G.Event, M = G.Match, V = G.MatchView;
-  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', format: 'qual', game: 'powerplay', name: 'Robo Rookies', num: 10000 + Math.floor(Math.random() * 20000) });
+  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', format: 'qual', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 + Math.floor(Math.random() * 20000) });
   const app = document.getElementById('app');
   const e = U.esc;
 
@@ -22,6 +22,12 @@
   const gameCard = (g) => '<button class="gamecard ' + (UI.game === g.id ? 'on' : '') + '" data-a="game" data-v="' + g.id + '"><canvas data-game="' + g.id + '"></canvas><b>' + g.name + '</b><span class="muted">' + (g.year ? C.yearLabel(g.year) : 'Simulated') + '</span></button>';
 
   /* ---------- menu ---------- */
+  function regionCard(r) {
+    const field = r.strength >= 6 ? 'Brutal' : r.strength >= 3 ? 'Strong' : r.strength >= -1 ? 'Average' : 'Gentle';
+    const lvl = (x) => (x >= 1.25 ? 'High' : x >= 1.05 ? 'Above avg' : x > 0.95 ? 'Average' : 'Low');
+    return '<button class="opt region ' + (UI.region === r.id ? 'on' : '') + '" data-a="region" data-v="' + r.id + '"><b>' + r.name + '</b> · ' + (r.format === 'league' ? 'League' : 'Qualifiers') +
+      '<div class="muted">' + r.desc + '</div><div class="rstats"><span>Field <b>' + field + '</b></span><span>Worlds spots <b>' + r.worlds + '</b></span><span>Travel <b>' + lvl(r.travel) + '</b></span><span>Sponsors <b>' + lvl(r.sponsors) + '</b></span></div></button>';
+  }
   function menu() {
     return '<div class="menu"><div class="logo">FTC <span>MANAGER</span></div>' +
       '<p class="muted">Run a robotics team from the garage to the World Championship. You don\'t drive the robot. You build the program behind it.</p>' +
@@ -33,8 +39,8 @@
       '<div class="muted" style="margin-top:6px">' + (UI.mode === 'career' ? D.CAREER_SEASONS + ' seasons: ' + D.REAL.map((g) => g.name).join(', ') + '.'
         : 'One season of the game you pick, graded S to D.') + '</div>' +
       (UI.mode === 'single' ? '<h3 style="margin-top:12px">FTC seasons</h3><div class="games">' + D.REAL.map(gameCard).join('') + '</div><h3 style="margin-top:12px">Simulated games</h3><div class="games">' + D.SIM.map(gameCard).join('') + '</div>' : '') + '</div>' +
-      '<div class="field"><label>Region format</label>' + seg('format', UI.format, [['qual', 'Qualifiers'], ['league', 'League meets']]) +
-      '<div class="muted" style="margin-top:6px">' + (UI.format === 'league' ? 'Three league meets with carried-over standings, then a League Tournament.' : 'Two qualifying tournaments, each with playoffs and awards.') + '</div></div>' +
+      '<div class="field"><label>Home region</label><div class="regions">' + D.HOME_REGIONS.map(regionCard).join('') + '</div>' +
+      '<div class="muted" style="margin-top:6px">Qualifier regions play two qualifying tournaments, each with playoffs and awards. League regions play three league meets with carried-over standings, then a League Tournament. Region profiles are made up for gameplay, not a description of the real regions.</div></div>' +
       '<div class="field"><label>Starting situation</label>' +
       Object.keys(D.DIFFICULTY).map((k) => { const d = D.DIFFICULTY[k]; return '<button class="opt ' + (UI.diff === k ? 'on' : '') + '" data-a="diff" data-v="' + k + '"><b>' + d.name + '</b> · ' + U.money(d.money) + '<div class="muted">' + d.desc + '</div></button>'; }).join('') +
       '</div>' + btn('Start career', 'new', undefined, { cls: 'primary big' }) + '</div>' +
@@ -300,9 +306,9 @@
     const grade = (r) => (r >= 78 ? 'A+' : r >= 66 ? 'A' : r >= 54 ? 'B' : r >= 42 ? 'C' : r >= 30 ? 'D' : 'E');
     const rivals = st.world.teams.slice().sort((a, b) => b.rating - a.rating).slice(0, 20).map((t) => '<tr><td>' + tname(t) + '</td><td>' + grade(t.rating) + '</td><td>' + (t.qr ? '<span class="tag a">Regional</span>' : '') + '</td></tr>').join('');
     const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' + h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') + (h.inspire ? ' 🌟 World Inspire' : '') + '</td><td>' + (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
-    return '<div class="grid"><div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar</h3><div class="timeline"><div class="' + (st.kickoff ? '' : 'next') + '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') + '</div></div>' + cal + '</div></div>' +
+    return '<div class="grid"><div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar' + (C.region().id === 'home' ? '' : ' · ' + C.region().name + ' (' + (C.region().format === 'league' ? 'league' : 'qualifiers') + ', ' + C.region().worlds + ' Worlds spots)') + '</h3><div class="timeline"><div class="' + (st.kickoff ? '' : 'next') + '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') + '</div></div>' + cal + '</div></div>' +
       '<div class="card c7"><h3>The game</h3>' + (st.kickoff ? '<h2>' + D.game(st.game).name + '</h2>' + gameInfo(D.game(st.game)) : '<p class="muted">Revealed at kickoff.</p>') + '</div>' +
-      '<div class="card c5"><h3>Top programs in your region</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>' +
+      '<div class="card c5"><h3>Top programs in ' + (C.region().id === 'home' ? 'your region' : C.region().name) + '</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>' +
       offCard() +
       '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? '<div class="banners">' + st.banners.map((b) => '<div class="banner' + (b.epic ? ' epic' : '') + '"><b>' + b.text + '</b><span>' + b.sub + '</span><span>Season ' + b.season + '</span></div>').join('') + '</div>' : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' +
       (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : '') + '</div>';
@@ -410,7 +416,7 @@
   function help() {
     return '<div class="card help"><h2 style="margin-top:0">How to play</h2><p>You manage a robotics team across many seasons. Each turn is one week.</p>' +
       '<h2>The season</h2><ul><li><b>Offseason (' + D.MONTHS[0] + ' to ' + D.MONTHS[D.MONTHS.length - 1] + '):</b> one turn is a month. Raise money, pitch sponsors, bring on mentors, train students and buy parts at list price. Vendors launch new products in ' + D.MONTHS[D.VENDOR_MONTH] + '.</li><li><b>Kickoff (September):</b> the game is revealed and turns become weekly. Read the scoring: every game rewards different robots.</li>' +
-      '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to the Regional Championship (week ' + D.WEEKS.regional + '), and from there to the World Championship (week ' + D.WEEKS.worlds + '). You keep improving the robot between events.</li></ul>' +
+      '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to your region\'s championship (week ' + D.WEEKS.regional + '), and from there to the World Championship. How many teams go on to Worlds depends on your region (week ' + D.WEEKS.worlds + '). You keep improving the robot between events.</li></ul>' +
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
       '<li>Every upgrade costs <b>reliability</b>. Spend hours on Test & Tune before an event or watch your robot die on the field.</li><li><b>Driver practice</b> makes cycles faster and penalties rarer.</li></ul>' +
       '<h2>Parts and the inbox</h2><ul><li>Every upgrade is built from <b>parts</b>. Starting an upgrade uses what is in your inventory and buys the rest. Parts cost ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more once the season starts, and vendors can <b>sell out</b> of a part for a week, most often right after kickoff. Stock up over the summer.</li><li>The <b>skill tree</b> on the Skills page is studied with team hours, in or out of season, and you can split hours across several skills at once. Skills are permanent: some make work go further, and the advanced design concepts cannot be built without theirs.</li><li><b>Offseason events</b> on the Season page are optional summer tournaments played with last season\'s robot. Sign up before the month they are held. The <b>drivetrain</b> is the one subsystem you can start building before kickoff.</li><li><b>Field kits</b> are this season\'s game elements to practise on. Preorder one in the Shop before kickoff; afterwards they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.</li><li>Leftover parts carry over, and half of the parts on last year\'s robot are salvaged.</li><li>The <b>inbox</b> brings decisions: sponsor requests, breakdowns, student issues. You must answer them before the calendar moves on.</li></ul><h2>Events</h2><ul><li>Matches are 2 v 2: 30 seconds of autonomous, then two minutes of driving, with endgame tasks in the last 30 seconds.</li><li>Win = 2 ranking points, tie = 1. The top four teams become alliance captains and pick a partner each.</li>' +
@@ -483,11 +489,12 @@
     mode(v) { UI.mode = v; },
     game(v) { UI.game = v; },
     format(v) { UI.format = v; },
+    region(v) { UI.region = v; },
     nominate(v) { C.nominate(+v); },
     perk(v) { C.buyPerk(v); },
     endSingle() { G.wipe(); G.state = null; },
     new() {
-      C.newGame({ name: UI.name.trim() || 'Robo Rookies', number: U.clamp(parseInt(UI.num, 10) || 12345, 1, 99999), difficulty: UI.diff, mode: UI.mode, format: UI.format, game: UI.game });
+      C.newGame({ name: UI.name.trim() || 'Robo Rookies', number: U.clamp(parseInt(UI.num, 10) || 12345, 1, 99999), difficulty: UI.diff, mode: UI.mode, format: UI.format, region: UI.region, game: UI.game });
       UI.tab = 'hq';
     },
     continue() { if (G.load()) UI.tab = G.state.event ? 'event' : 'hq'; },

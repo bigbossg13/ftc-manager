@@ -155,3 +155,8 @@ footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(
 @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .confetti, .congrats-icon, .modal.congrats { animation: none; } .confetti { display: none; } }
+.regions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .regions { grid-template-columns: 1fr; } }
+.regions .opt { margin: 0; }
+.rstats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--muted, #9aa5b8); }
+.rstats b { color: inherit; filter: brightness(1.35); }

@@ -157,7 +157,7 @@
 
     const f = ev.series[2], win = f.wa === 2 ? f.a : f.b, lose = f.wa === 2 ? f.b : f.a;
     const adv = judged ? [ev.awards[0].id].concat(ev.alliances[win], ev.alliances[lose], [ev.awards[1].id], order) : [];
-    adv.forEach((id) => { if (ev.advancing.length < SLOTS[ev.type] && !ev.advancing.includes(id)) ev.advancing.push(id); });
+    adv.forEach((id) => { if (ev.advancing.length < (ev.slots || SLOTS[ev.type]) && !ev.advancing.includes(id)) ev.advancing.push(id); });
 
     const ai = ev.alliances.findIndex((a) => a.includes('P'));
     const s = ev.stats.P;

@@ -14,7 +14,7 @@ The game autosaves to the browser's local storage.
 
 - **Five-season career** through POWERPLAY, CENTERSTAGE, INTO THE DEEP, DECODE and BIOBUZZ. Or play any one game, including five simulated ones, as a **single season** graded S to D. Students graduate, recruits arrive, sponsors renew or leave, rival programs rise and fall.
 - **A new game every season**, revealed at kickoff, each with different scoring, field layouts and endgames, so the best robot changes from year to year.
-- **Two region formats.** Qualifiers, or league play: three league meets with carried-over standings, then a League Tournament.
+- **Pick your home region.** Ten regions, each with its own format (qualifiers, or league play: three league meets with carried-over standings, then a League Tournament), field strength, travel costs, sponsor money and number of Worlds spots. The regional championship is named after your region. Region profiles are made up for gameplay.
 - **A year in two speeds.** The offseason (May to August) is played a month at a time; from kickoff in September you plan week by week.
 - **Parts inventory and shop.** Upgrades are built from parts. Parts are cheaper in the offseason and can sell out once the season starts; leftovers carry over and half of last year's robot is salvaged.
 - **Field preorders.** Preorder a half or full set of the season's game elements before kickoff to practise on; ordering after the reveal costs 40% more and takes two weeks to arrive.
@@ -53,7 +53,7 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 node tools/smoke.js 5 6 league
 ```
 
-plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage.
+plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage. Add a starting situation and a region to test one, e.g. `node tools/smoke.js 5 3 qual normal romania`. A region sets the format itself.
 
 ## Ideas for later
 

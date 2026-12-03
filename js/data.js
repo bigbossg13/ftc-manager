@@ -495,5 +495,24 @@
   D.TEAM_B = ['Gears', 'Owls', 'Circuits', 'Mechanics', 'Hawks', 'Robotics', 'Bolts', 'Wolves', 'Sprockets', 'Engineers', 'Foxes', 'Servos', 'Knights', 'Comets', 'Tigers', 'Makers', 'Dragons', 'Pistons', 'Ravens', 'Rockets', 'Otters', 'Vectors', 'Lynx', 'Titans'];
   D.SPONSORS = ['Harbor Machine Works', 'Lakeside Credit Union', 'Pine Street Hardware', 'Northgate Dental', 'Vertex Aerospace', 'Blue Heron Software', 'Summit Fasteners', 'Rotary Club', 'Kestrel Engineering', 'Maple Valley Auto', 'Cascade Power Co-op', 'Brightline Plastics', 'Old Mill Pizza', 'Granite Bank', 'Orchard Family Fund', 'Delta Precision Tooling', 'Foxglove Labs', 'Riverbend Realty'];
   D.MENTOR_AREAS = { mech: 'Mechanical', soft: 'Programming', drive: 'Drive Coach', biz: 'Business & Outreach' };
+  /* ---- Home regions the player can compete in. These profiles are for gameplay
+     balance and are not a description of any real region's rules or teams.
+     format: qual or league. strength: added to rival ratings (field depth).
+     worlds: teams the regional championship sends to Worlds. travel: event fee
+     multiplier. sponsors: multiplier on sponsor offers. ---- */
+  const rg = (id, name, format, strength, worlds, travel, sponsors, desc) => ({ id, name, format, strength, worlds, travel, sponsors, desc });
+  D.HOME_REGIONS = [
+    rg('texas', 'Texas', 'qual', 6, 6, 1.3, 1.15, 'Huge and deep. Plenty of Worlds spots, but long drives between events.'),
+    rg('california', 'California', 'qual', 5, 5, 1.2, 1.3, 'Strong field and tech-industry sponsors, at California prices.'),
+    rg('michigan', 'Michigan', 'league', 4, 5, 0.9, 1.0, 'A league region with a long robotics tradition and short trips.'),
+    rg('newyork', 'New York', 'league', 1, 5, 1.0, 1.2, 'League meets in a busy region with well-off sponsors.'),
+    rg('washington', 'Washington', 'qual', 2, 4, 1.0, 1.1, 'A solid, balanced region. A good place to start.'),
+    rg('ontario', 'Ontario', 'league', 0, 4, 1.1, 0.95, 'League play spread over a big province.'),
+    rg('minnesota', 'Minnesota', 'league', -3, 3, 0.9, 0.95, 'A friendly league with a gentler field and few Worlds spots.'),
+    rg('romania', 'Romania', 'qual', 8, 3, 0.8, 0.8, 'One of the toughest fields anywhere, cheap to compete in, and only three Worlds spots.'),
+    rg('netherlands', 'Netherlands', 'qual', -4, 3, 0.8, 0.95, 'A small, close-knit region. Short trains to every event.'),
+    rg('australia', 'Australia', 'qual', -6, 3, 1.4, 0.9, 'An easier field, but every event is a long way away, Worlds most of all.'),
+  ];
+  D.homeRegion = (id) => D.HOME_REGIONS.find((r) => r.id === id);
   D.REGIONS = ['Texas', 'Ontario', 'Michigan', 'California', 'Romania', 'Netherlands', 'Washington', 'New York', 'Australia', 'Minnesota', 'India', 'Israel', 'Georgia', 'Brazil', 'Colorado', 'Korea'];
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);
