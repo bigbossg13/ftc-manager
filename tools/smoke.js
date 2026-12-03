@@ -23,7 +23,8 @@ function botWeek() {
   if (C.inPre()) { if (C.startOffBot()) bump('offbot stage'); if (C.offBot().active) C.setAlloc('offbot', 30); C.startUpgrade('drive'); C.setAlloc('drive', 30); }
   if (st.kickoff) G.Advice.get(); // exercise the build lead's advice
   if (!st.kickoff) { C.setAlloc('fundraise', 18); D.SKILLS.filter((x) => !C.skillLocked(x.id)).slice(0, 2).forEach((x) => C.setAlloc(C.skillKey(x.id), 25)); C.setAlloc('training', 999); return; }
-  D.SUBS.forEach((s) => C.startUpgrade(s.id));
+  // Lowest level first: early levels are the cheapest stats.
+  D.SUBS.slice().sort((a, b) => st.robot.subs[a.id].level - st.robot.subs[b.id].level).forEach((s) => C.startUpgrade(s.id));
   const active = D.SUBS.filter((s) => st.robot.subs[s.id].active).map((s) => s.id);
   C.setAlloc('test', st.robot.rel < 75 ? 12 : 6);
   { const k = D.SKILLS.find((x) => !C.skillLocked(x.id)); if (k) C.setAlloc(C.skillKey(k.id), 4); }

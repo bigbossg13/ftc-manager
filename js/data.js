@@ -369,7 +369,13 @@
      refill by RESTOCK of the maximum each week unless that part sells out. */
   D.STOCK_MAX = { motor: 24, servo: 20, structure: 36, wheels: 10, sensor: 14, hardware: 48 };
   D.RESTOCK = 0.4;
-  D.SELLOUT = { rush: 0.3, rushWeeks: 4, normal: 0.12 };
+  /* Each week a few parts may sell out for that week. rush/normal give the
+     chance of each sell-out roll (two rolls a week in the kickoff rush, one
+     after); weight is how likely each part is to be the one that goes, so
+     specialty parts sell out far more often than structure and hardware. */
+  D.SELLOUT = { rush: [1, 0.4], rushWeeks: 4, normal: [0.3], weight: { motor: 3, servo: 2, sensor: 2, wheels: 2, structure: 0.6, hardware: 0.4 } };
+  /** A second vendor always has stock, at a premium on top of the shop price. */
+  D.ALT_VENDOR = { name: 'a second vendor', markup: 0.6 };
   D.SALVAGE = 0.5;
   D.STARTER_PARTS = { motor: 2, servo: 2, structure: 6, wheels: 1, sensor: 0, hardware: 10 };
   /* Parts for one level of each concept. Levels 4-6 need double, 7-9 triple, 10 four times. */

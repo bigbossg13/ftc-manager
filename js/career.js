@@ -177,27 +177,34 @@
     return out;
   };
   /** Cash needed to start the next level: only the parts not already in inventory. */
-  C.levelCost = function (subId) { const m = C.missing(subId); return Object.keys(m).reduce((a, id) => a + m[id] * C.partPrice(id), 0); };
+  C.levelCost = function (subId) { const m = C.missing(subId); return Object.keys(m).reduce((a, id) => a + C.partCost(id, m[id]), 0); };
   /** How many of a part the shop has on the shelf right now. */
   C.stock = (id) => { const st = G.state; if (!st.stock) st.stock = Object.assign({}, D.STOCK_MAX); return st.stock[id] || 0; };
-  /** Parts an upgrade is short of that the shop cannot supply this turn. */
+  /** Price of one part from the second vendor, used for whatever the shop cannot supply. */
+  C.altPrice = (id) => Math.round(C.partPrice(id) * (1 + D.ALT_VENDOR.markup));
+  /** Cost of buying qty of a part: the shop's shelf first, the rest from the second vendor. */
+  C.partCost = function (id, qty) { const shelf = Math.min(qty, C.stock(id)); return shelf * C.partPrice(id) + (qty - shelf) * C.altPrice(id); };
+  /** Parts an upgrade is short of that the shop cannot supply this turn (they come from the second vendor). */
   C.soldOut = function (subId) { const m = C.missing(subId); return Object.keys(m).filter((id) => m[id] > C.stock(id)); };
-  /** Weekly shelf changes: each part either sells out or is partly restocked. */
+  /** Weekly shelf changes: everything is partly restocked, then a part or two may sell out for the week. */
   function restock() {
     const st = G.state, gone = [];
     if (C.inPre()) { st.stock = Object.assign({}, D.STOCK_MAX); return; }
-    const p = st.week <= D.SELLOUT.rushWeeks ? D.SELLOUT.rush : D.SELLOUT.normal;
-    D.PARTS.forEach((part) => {
-      const max = D.STOCK_MAX[part.id];
-      if (G.rand() < p) { st.stock[part.id] = 0; gone.push(part.name); }
-      else st.stock[part.id] = Math.min(max, C.stock(part.id) + Math.ceil(max * D.RESTOCK));
+    D.PARTS.forEach((part) => { const max = D.STOCK_MAX[part.id]; st.stock[part.id] = Math.min(max, C.stock(part.id) + Math.ceil(max * D.RESTOCK)); });
+    const W = D.SELLOUT.weight;
+    (st.week <= D.SELLOUT.rushWeeks ? D.SELLOUT.rush : D.SELLOUT.normal).forEach((p) => {
+      if (G.rand() >= p) return;
+      const left = D.PARTS.filter((x) => !gone.includes(x.id));
+      let r = G.rand() * left.reduce((a, x) => a + W[x.id], 0);
+      const hit = left.find((x) => (r -= W[x.id]) < 0) || left[left.length - 1];
+      st.stock[hit.id] = 0; gone.push(hit.id);
     });
-    if (gone.length) C.news('Sold out at the vendors this week: ' + gone.join(', ') + '.');
+    if (gone.length) C.news('Sold out at the shop this week: ' + gone.map((id) => D.part(id).name).join(', ') + '. Shelves refill next week; ' + D.ALT_VENDOR.name + ' has stock at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%.');
   }
   C.buyPart = function (id, qty) {
-    const st = G.state, cost = C.partPrice(id) * qty;
-    if (qty <= 0 || st.team.money < cost || C.stock(id) < qty) return false;
-    C.pay(cost); st.inventory[id] = (st.inventory[id] || 0) + qty; st.stock[id] -= qty;
+    const st = G.state, cost = C.partCost(id, qty);
+    if (qty <= 0 || st.team.money < cost) return false;
+    C.pay(cost); st.inventory[id] = (st.inventory[id] || 0) + qty; st.stock[id] = Math.max(0, C.stock(id) - qty);
     return true;
   };
   /** Standard hours for the next level of a concept: the same for every team, in steps of 5. */
@@ -217,8 +224,6 @@
     if (!st.kickoff && subId !== 'drive') return 'Wait for kickoff';
     if (s.active) return 'In progress';
     if (s.level >= C.concept(subId).max) return 'Maxed out';
-    const out = C.soldOut(subId);
-    if (out.length) return 'Sold out: ' + out.map((id) => D.part(id).name).join(', ');
     if (st.team.money < C.levelCost(subId)) return 'Not enough money';
     return '';
   };

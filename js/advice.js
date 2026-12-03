@@ -149,7 +149,8 @@
         let tail = '';
         if (!o.active) {
           const why = C.canUpgrade(o.sub), cost = C.levelCost(o.sub);
-          tail = why ? ' Blocked right now: ' + why.toLowerCase() + '.' : cost ? ' Parts to buy: ' + U.money(cost) + '.' : ' Parts are in stock.';
+          const out = C.soldOut(o.sub);
+          tail = why ? ' Blocked right now: ' + why.toLowerCase() + '.' : cost ? ' Parts to buy: ' + U.money(cost) + (out.length ? ' (the shop is out of ' + out.map((id) => D.part(id).name).join(', ') + ', so that includes the second vendor\'s premium)' : '') + '.' : ' Parts are in stock.';
           if (weeks != null && o.hrs > Math.max(free, 1) * weeks * 1.2) tail += ' It probably won\'t be done before the ' + ev.name + '.';
         }
         items.push({ kind: i === 0 ? 'best' : 'good', text: lead + verb.toLowerCase() + ' ' + o.name + ' level ' + o.level + ' (' + PERF_LABEL(o.sub) + ' ' + o.from + ' → ' + o.to + '): about ' + pts(o.gain) + ' a match for ~' + o.hrs + ' h of work.' + notes + tail,
