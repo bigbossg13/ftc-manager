@@ -55,6 +55,14 @@
       everyone the team did not bring on moves on and a new group volunteers. */
   function openMentorMarket(st, announce) {
     st.mentorPool = makeMentors();
+    // Former students who have been through a couple of years of college come back to help.
+    const back = (st.alumni || []).filter((a) => !a.back && st.season - a.season >= 2);
+    if (back.length && G.rand() < 0.55) {
+      const a = U.pick(back), skill = U.clamp(Math.round(a.best / 25), 1, 4);
+      a.back = true;
+      st.mentorPool.unshift({ id: 'm' + Date.now().toString(36) + uid++, name: a.name, bg: 'Team alumnus, class of ' + a.year, area: a.area, skill, minRep: 0, cost: Math.round((60 + skill * 55) / 10) * 10, alum: true });
+      if (announce) C.news(a.name + ', who graduated in ' + a.year + ', is back from college and wants to mentor. Find them in the mentor market on the Team page.');
+    }
     if (announce) C.news('Mentor market: ' + st.mentorPool.length + ' new volunteers are available on the Team page until ' + (st.kickoff ? 'May' : 'kickoff') + '.');
   }
   C.nextMentorMarket = () => (G.state.kickoff ? 'May, at the start of next season' : 'Kickoff in September');
@@ -635,6 +643,22 @@
     C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) + (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
   }
 
+  /** The students quietly enter the team for the town's Community Spirit Award,
+      writing up their outreach without telling you. Shows up out of nowhere. */
+  function communityAward(st) {
+    if (st.flags.community || st.awards.outreach < 55 || st.week < 4 || G.rand() > 0.03 + (st.awards.outreach - 55) / 900) return;
+    st.flags.community = true;
+    const purse = 750;
+    C.earn(purse); C.rep(3); st.morale = U.clamp(st.morale + 5, 5, 100);
+    st.banners.push({ season: st.season, text: 'Community Spirit Award', sub: 'Town council', community: true });
+    C.news('🏘️ The town council gives the team its Community Spirit Award. The students had entered the team in secret.');
+    congrats({ kind: 'community', title: 'Community Spirit Award', hello: 'A letter from the town council', event: 'Town council', lines: [
+      'The council writes to say the team has won this year\'s Community Spirit Award.',
+      'You never entered. The students did: they wrote up every demo, workshop and FLL session themselves and sent it in without a word.',
+      'The award comes with ' + U.money(purse) + ' for the program. Reputation +3, morale +5.',
+      'A green banner goes up on the Season screen.'] });
+  }
+
   /** How good the season has been, as the students see it: 0 to 5. */
   C.seasonHighs = function () {
     const st = G.state;
@@ -698,6 +722,7 @@
       restock();
       if (st.fieldKit && !st.fieldKit.preordered && st.fieldKit.arrives === st.week) C.news('Your ' + D.FIELD_KITS[st.fieldKit.type].name + ' has arrived.');
       if (st.week === next.week) { startEvent(next); out = 'event'; }
+      else communityAward(st);
     }
     if (out === 'month') restock();
     rollInbox(out === 'event');
@@ -952,6 +977,7 @@
     const worldInspire = ev.type === 'worlds' && s.awards.includes('Inspire Award');
     s.awards.forEach((a) => {
       if (a === 'Compass Award' && s.coachCompass) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: 'Head Coach', compass: true });
+      else if (a === 'Compass Award' && s.compassMentor) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: s.compassMentor, compass: true });
       else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
     });
     let rep = { 'Winning Alliance': 4, Finalist: 3, Semifinalist: 1.5 }[s.result] || 0;
@@ -1009,6 +1035,20 @@
         U.pick(COACH_QUOTES),
         'Morale +8 and reputation +3. A Compass banner with your name on it hangs on the Season screen.'] });
       C.news('🧭 COMPASS AWARD for the head coach at the ' + ev.name + '. The students had nominated you in secret.');
+    } else if (s.compassMentor && s.awards.includes('Compass Award')) {
+      const m = st.mentors.find((x) => x.name === s.compassMentor);
+      st.morale = U.clamp(st.morale + 4, 5, 100);
+      if (m && !m.compassWon) {
+        // Touched by the award, the mentor covers half of their own expenses from now on.
+        m.compassWon = true;
+        const was = m.cost || 0;
+        m.cost = Math.round(was / 20) * 10;
+        congrats({ kind: 'compass', title: 'Compass Award: ' + m.name, hello: 'Well deserved!', event: ev.name, lines: [
+          'The judges give the Compass Award to ' + m.name + ', your ' + D.MENTOR_AREAS[m.area] + ' mentor.',
+          'The students\' nomination video had the whole team in it, and half the audience in tears.',
+          was ? m.name + ' is so touched that they will cover half of their own expenses from now on: ' + U.money(was) + ' a season becomes ' + U.money(m.cost) + '.' : m.name + ' says the award means more than anything they could be paid.',
+          'Morale +4. A Compass banner with their name on it hangs on the Season screen.'] });
+      } else C.news('🧭 ' + s.compassMentor + ' wins the Compass Award again at the ' + ev.name + '.');
     } else if (ev.coachCompass) {
       C.news('On the bus home someone lets slip that the students had secretly nominated you for the Compass Award at the ' + ev.name + '. It didn\'t win, but they wanted you to know.');
       st.morale = U.clamp(st.morale + 2, 5, 100);
@@ -1095,6 +1135,21 @@
   }
 
   /* ---------- Season review & rollover ---------- */
+  const GIFT_NOTES = [
+    '"For whoever has to fix the robot at 11 p.m. before the next qualifier."',
+    '"We never had one of these. You will. Go win something."',
+    '"Thanks for four years. Don\'t let the freshmen touch the good screwdrivers."',
+    '"From the class that broke three drivetrains. Sorry. Here\'s something to make up for it."',
+  ];
+  /** After a happy season, the graduating seniors quietly club together on a parting gift. */
+  function seniorGift(st, seniors) {
+    if (!seniors.length || st.morale < 60 || G.rand() > 0.08 + seniors.length * 0.04 + (st.morale - 60) / 250) return null;
+    const note = U.pick(GIFT_NOTES), from = seniors.length === 1 ? seniors[0] : 'The class of ' + (st.year + 1);
+    const cheap = D.FACILITIES.filter((f) => !st.facilities[f.id] && f.cost <= 700);
+    if (cheap.length) { const f = U.pick(cheap); return { from, note, facility: f.id, text: from + ' quietly paid for the workshop\'s new ' + f.name }; }
+    return { from, note, parts: { motor: 2, servo: 2, sensor: 1 }, text: from + ' left a box of 2 motors, 2 servos and a sensor on the workbench' };
+  }
+
   C.makeReview = function () {
     const st = G.state, goal = D.GOALS[st.goal];
     const met = !!st.flags[goal.id] || (st.goal === 0 && st.flags.qualRegional);
@@ -1103,12 +1158,25 @@
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
       income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
       grade: st.flags.wonWorlds && st.flags.inspireWorlds ? 'S+' : st.flags.wonWorlds || st.flags.inspireWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
+    const r = st.review, coach = r.events.find((x) => x.s && x.s.coachCompass);
+    r.coachCompass = coach ? coach.name : null;
+    r.mentorCompass = r.events.filter((x) => x.s && x.s.compassMentor && x.s.awards.includes('Compass Award')).map((x) => ({ name: x.s.compassMentor, event: x.name }));
+    r.community = !!st.flags.community;
+    r.gift = seniorGift(st, r.graduating);
     st.phase = 'review';
   };
 
   C.nextSeason = function () {
     const st = G.state, r = st.review;
-    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion, inspire: r.inspire });
+    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion, inspire: r.inspire, coachCompass: r.coachCompass });
+    if (r.gift) {
+      if (r.gift.facility) st.facilities[r.gift.facility] = true;
+      if (r.gift.parts) Object.keys(r.gift.parts).forEach((id) => { st.inventory[id] = (st.inventory[id] || 0) + r.gift.parts[id]; });
+      C.news('🎁 Parting gift: ' + r.gift.text + ', with a note: ' + r.gift.note);
+    }
+    // Remember the graduates: some come back from college to mentor.
+    st.alumni = st.alumni || [];
+    st.students.filter((x) => x.grade >= 12).forEach((x) => { const area = SKILLS.reduce((b, k) => (x[k] > x[b] ? k : b), SKILLS[0]); st.alumni.push({ name: x.name, season: st.season, year: st.year + 1, area, best: x[area] }); });
     if (r.grant) C.earn(r.grant);
     C.rep(r.rep);
     st.ledger = { income: 0, spent: 0 };
