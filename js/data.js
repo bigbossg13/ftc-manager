@@ -475,7 +475,7 @@
       options: [o('Send a team', { hours: -8, train: 4, morale: 3 }), o('Skip it')] },
     { id: 'volevent', when: 'any', from: 'Event organisers', title: 'Volunteers wanted', body: 'The regional event organisers are short of volunteers.',
       options: [o('Volunteer as a team', { hours: -8, rep: 2, outreach: 3 }), o('Send a couple of students', { hours: -2, rep: 0.5 }), o('Not this time')] },
-    { id: 'tiles', when: 'pre', from: 'Neighbouring team', title: 'Used field tiles', body: 'A team is upgrading and selling their old field tiles and perimeter cheap.',
+    { id: 'tiles', when: 'pre', from: 'Team 23383', title: 'Used field tiles', body: 'Team 23383 is upgrading and selling their old field tiles and perimeter cheap. They say the tiles have seen a lot of good seasons.',
       options: [o('Buy them', { money: -250, practice: 6 }), o('Pass')] },
     { id: 'crowd', when: 'any', from: 'Students', title: 'Crowdfunding idea', body: 'The students want to launch an online crowdfunding campaign.',
       options: [o('Go for it', { hours: -6 }, { p: 0.5, win: { fx: { money: 900, outreach: 2 }, text: 'The campaign took off: {amount}.' }, lose: { fx: { money: 120 }, text: 'Only friends and family chipped in: {amount}.' } }), o('Not our style')] },
@@ -499,6 +499,7 @@
   /* ---- Happenings: things that just happen, with no decision. Picked at random on
      some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
   D.HAPPENINGS = [
+    { id: 'pitneighbours', when: 'season', need: 'robot', title: 'Good pit neighbours', body: 'At the last event your pit neighbours, team 23511, saw {student} hunting for a spare servo and handed one over without being asked. Gracious professionalism in action.', fx: { parts: { servo: 1 }, morale: 5 } },
     { id: 'viral', when: 'any', title: 'Video goes viral', body: 'A clip of the robot went viral overnight.', fx: { rep: 2, outreach: 4 } },
     { id: 'donation', when: 'any', title: 'Anonymous donation', body: 'An anonymous donor sent the team a cheque.', fx: { money: 400 } },
     { id: 'power', when: 'any', title: 'Power outage', body: 'A storm knocked out power at the school for two days.', fx: { hours: -12 } },

@@ -27,6 +27,12 @@
     const used = {}; used[playerNum] = 1;
     const teams = [], s = strength || 0;
     for (let i = 0; i < 60; i++) teams.push(makeTeam('t' + i, U.clamp(48 + s + U.bell() * 34, 14, 92), used));
+    // Two local programs with a long history in this region. (One of them always turns up near the top.)
+    [[23383, 74], [23511, 0]].forEach(([num, floor], i) => {
+      if (used[num]) return;
+      teams[i].num = num; used[num] = 1;
+      teams[i].rating = Math.max(teams[i].rating, floor);
+    });
     return { teams, strength: s };
   };
 
