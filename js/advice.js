@@ -76,10 +76,31 @@
     return null;
   }
 
+  /** Offseason suggestions: simple rules, no simulated matches (there is no game to simulate yet). */
+  A.offseason = function () {
+    const st = G.state, items = [];
+    if (!C.inPre() || st.event) return null;
+    const months = D.MONTHS.length - st.month, upcoming = D.OFFSEASON.some((x) => { const o = (st.offseason || []).find((y) => y.id === x.id); return o && !o.done && x.month >= st.month; });
+    const b = C.offBot();
+    if (upcoming && !C.offRobotPerf() && !b.active && !C.offBotLocked()) items.push({ kind: 'best', text: 'Start the offseason robot. Summer events need at least one finished stage, and they are the drive team\'s best practice before kickoff.', button: ['Start stage 1', 'offbot', ''] });
+    const d = st.robot.subs.drive;
+    if (!d.active && d.level === 0 && !C.canUpgrade('drive')) items.push({ kind: items.length ? 'good' : 'best', text: 'The drivetrain is the one subsystem you can build before the game is known. Starting it now frees weeks after kickoff.', sub: 'drive', start: true });
+    if (!C.studyHours() && D.SKILLS.some((k) => !C.maxed(k.id) && !C.skillLocked(k.id))) items.push({ kind: 'idea', text: 'Nobody is studying a skill. The offseason is the quiet time to work through the skill tree.', button: ['Open Skills', 'tab', 'skills'] });
+    const startable = D.SUMMER.filter((P) => { const x = (st.summer || {})[P.id]; return !(x && (x.active || x.done)) && !C.summerLocked(P.id); });
+    if (startable.length && !D.SUMMER.some((P) => ((st.summer || {})[P.id] || {}).active)) items.push({ kind: 'idea', text: 'No summer project is running. ' + startable[0].name + ' is one to start: ' + C.fxText(C.summerFx(startable[0])) + '.', button: ['Start it', 'summer', startable[0].id] });
+    if (st.team.money < 1500 && !st.alloc.fundraise) items.push({ kind: 'warn', text: 'Money is tight (' + U.money(st.team.money) + '). The offseason has no events competing for hours, so it is the best time to fundraise.', act: 'fundraise' });
+    if (!st.pitched && st.offers.length) items.push({ kind: 'idea', text: 'You have one sponsor pitch this month and ' + st.offers.length + ' prospect' + (st.offers.length === 1 ? '' : 's') + ' to choose from.', button: ['Program', 'tab', 'program'] });
+    if (st.month >= 2 && !st.fieldKit) items.push({ kind: 'idea', text: 'Preorder a field kit before kickoff: after the reveal it costs ' + Math.round(D.FIELD_MARKUP * 100) + '% more and takes ' + D.FIELD_DELAY + ' weeks to arrive.', button: ['Parts & Shop', 'tab', 'shop'] });
+    if (st.month >= 2 && Object.keys(C.shortfall()).length) items.push({ kind: 'idea', text: 'Parts are at list price until kickoff, then ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more and they start selling out. Stock up for the first upgrades now.', button: ['Parts & Shop', 'tab', 'shop'] });
+    if (!items.length) items.push({ kind: 'good', text: 'The summer plan looks good. Keep the hours busy and you will hit kickoff ready.' });
+    return { pre: true, months, items: items.slice(0, 5) };
+  };
+
   /** The build lead's advice: { ev, weeks, base, items: [{ kind, text, sub?, act? }] }, or null out of season. */
   A.get = function () {
     const st = G.state;
-    if (!st.kickoff || st.event || st.phase === 'review') return null;
+    if (!st.kickoff) return A.offseason();
+    if (st.event || st.phase === 'review') return null;
     const game = D.game(st.game), ev = C.nextEvent();
     const weeks = ev ? ev.week - st.week : null;
     const base = C.playerPerf();
@@ -138,7 +159,7 @@
       const r = st.robot.subs[s.id];
       if (!r.active) return;
       const n = st.alloc[s.id] || 0, left = C.levelWork(s.id) - r.progress, eta = n ? Math.ceil(left / (n * C.eff(s.id))) : Infinity;
-      if (!n) items.push({ kind: 'warn', text: s.name + ' level ' + (r.level + 1) + ' has no hours assigned this week and will sit unfinished.', sub: s.id, assign: Math.min(free, Math.ceil(left / C.eff(s.id))) });
+      if (!n) items.push({ kind: 'warn', idle: true, name: s.name + ' level ' + (r.level + 1), text: s.name + ' level ' + (r.level + 1) + ' has no hours assigned this week and will sit unfinished.', sub: s.id, assign: Math.min(free, Math.ceil(left / C.eff(s.id))) });
       else if (weeks != null && eta > weeks) {
         const need = Math.ceil(left / (weeks * C.eff(s.id)));
         items.push({ kind: 'warn', text: s.name + ' level ' + (r.level + 1) + ' won\'t be ready for the ' + ev.name + ' at this pace (about ' + eta + ' weeks). It needs about ' + need + ' h a week to make it.', sub: s.id, assign: Math.max(0, Math.min(need - n, free)) });

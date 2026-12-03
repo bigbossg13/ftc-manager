@@ -24,7 +24,7 @@ function botWeek() {
   if ((st.fll || []).length < 2 && st.team.money > 2500 && C.startFll()) bump('fll team');
   if (C.inPre()) D.SUMMER.forEach((P) => { if (st.team.money > 1200 + P.cost && C.startSummer(P.id)) bump('summer: ' + P.id); });
   if (C.inPre()) { if (C.startOffBot()) bump('offbot stage'); if (C.offBot().active) C.setAlloc('offbot', 30); C.startUpgrade('drive'); C.setAlloc('drive', 30); }
-  if (st.kickoff) G.Advice.get(); // exercise the build lead's advice
+  G.Advice.get(); // exercise the build lead's advice (offseason rules or in-season simulation)
   if (!st.kickoff) { C.setAlloc('fundraise', 18); D.SKILLS.filter((x) => !C.skillLocked(x.id)).slice(0, 2).forEach((x) => C.setAlloc(C.skillKey(x.id), 25)); C.setAlloc('training', 999); return; }
   // Lowest level first: early levels are the cheapest stats.
   D.SUBS.slice().sort((a, b) => st.robot.subs[a.id].level - st.robot.subs[b.id].level).forEach((s) => C.startUpgrade(s.id));
