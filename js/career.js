@@ -48,7 +48,7 @@
   function makeMentors() {
     return Object.keys(D.MENTOR_AREAS).map((area) => {
       const skill = U.rint(1, 5);
-      return { name: personName(), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
+      return { id: 'm' + Date.now().toString(36) + uid++, name: personName(), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
     });
   }
   function pickGame(st) {
@@ -77,7 +77,7 @@
   C.dateLabel = () => (C.inPre() ? D.MONTHS[G.state.month] : 'Week ' + G.state.week);
   C.turn = () => (C.inPre() ? 'month' : 'week');
   C.yearLabel = (y) => y + '-' + String((y + 1) % 100).padStart(2, '0');
-  const perk = (subId, kind) => D.VENDOR.reduce((a, x) => a + (G.state.perks[x.id] && x.sub === subId && x.kind === kind ? x.value : 0), 0);
+  const perk = (C.perk = (subId, kind) => D.VENDOR.reduce((a, x) => a + (G.state.perks[x.id] && x.sub === subId && x.kind === kind ? x.value : 0), 0));
   const goalIndex = (rep) => (rep < 28 ? 0 : rep < 50 ? 1 : rep < 72 ? 2 : 3);
 
   C.news = function (text) {
@@ -292,27 +292,35 @@
     const dt = G.state.driveTeam;
     const old = C.ROLES.find((r) => dt[r] === studentId);
     // A mentor can only be the drive coach: never swap one into a student's old role.
-    if (old) dt[old] = role && !C.isMentorRef(dt[role]) ? dt[role] : null;
+    const fromMentor = !!role && C.isMentorRef(dt[role]);
+    if (fromMentor && C.coachLocked()) return false;
+    if (old) dt[old] = role && !fromMentor ? dt[role] : null;
     if (role) dt[role] = studentId;
-    if (old && !dt[old]) C.autoDriveTeam();
+    // Only refill a role that a mentor swap left empty; a role cleared on purpose stays empty.
+    if (old && fromMentor) C.autoDriveTeam();
   };
   /* The drive coach may be an adult mentor instead of a student: driveTeam.coach is then 'm:<name>'. */
   C.isMentorRef = (ref) => typeof ref === 'string' && ref.indexOf('m:') === 0;
+  /** A mentor's stable key: its id, or its name for mentors from older saves. */
+  C.mentorKey = (m) => m.id || m.name;
+  C.isCoach = (m) => G.state.driveTeam.coach === 'm:' + C.mentorKey(m);
   C.coachMentor = function () {
     const ref = G.state.driveTeam.coach;
-    return C.isMentorRef(ref) ? G.state.mentors.find((m) => m.name === ref.slice(2)) || null : null;
+    return C.isMentorRef(ref) ? G.state.mentors.find((m) => C.mentorKey(m) === ref.slice(2)) || null : null;
   };
+  /** The drive team is fixed once you have played a match at an event, like the event crew. */
+  C.coachLocked = () => !!(G.state.event && G.state.event.crewLocked);
   /** A drive coach mentor's rating: a Drive Coach specialist is far better than another kind of mentor. */
   C.mentorCoachSkill = (m) => (m.area === 'drive' ? 40 + m.skill * 12 : 25 + m.skill * 7);
   C.setMentorCoach = function (i) {
     const m = G.state.mentors[i];
-    if (!m) return false;
-    G.state.driveTeam.coach = 'm:' + m.name;
+    if (!m || C.coachLocked()) return false;
+    G.state.driveTeam.coach = 'm:' + C.mentorKey(m);
     C.news(m.name + ' takes over as drive coach. The student who held the role joins the event crew.');
     return true;
   };
   /** Hand the drive coach role back to the best free student. */
-  C.clearMentorCoach = function () { if (C.isMentorRef(G.state.driveTeam.coach)) { G.state.driveTeam.coach = null; C.autoDriveTeam(); } };
+  C.clearMentorCoach = function () { if (!C.coachLocked() && C.isMentorRef(G.state.driveTeam.coach)) { G.state.driveTeam.coach = null; C.autoDriveTeam(); } };
   C.autoDriveTeam = function () {
     const st = G.state, dt = st.driveTeam, by = st.students.slice().sort((a, b) => b.drive - a.drive);
     C.ROLES.forEach((role) => {
@@ -442,7 +450,9 @@
         t.progress[k.id] = (t.progress[k.id] || 0) + p;
         if (t.progress[k.id] >= C.skillHours(k.id)) {
           const first = !C.has(k.id);
-          t.done[k.id] = C.lvl(k.id) + 1; t.progress[k.id] = 0; st.alloc[id] = 0;
+          t.done[k.id] = C.lvl(k.id) + 1; t.progress[k.id] = 0;
+          // Keep studying toward the next level; stop only once the skill is mastered.
+          if (C.maxed(k.id)) st.alloc[id] = 0;
           if (first) {
             const next = D.SKILLS.filter((x) => x.req === k.id).map((x) => x.name);
             C.news('The team has learned ' + k.name + '. ' + k.desc);
@@ -655,12 +665,20 @@
     }
     if (fx.addMentor && st.mentors.length < C.mentorSlots()) {
       const skill = U.rint(2, 4), area = U.pick(Object.keys(D.MENTOR_AREAS)), name = personName();
-      st.mentors.push({ name, area, skill, minRep: 0, cost: 0 });
+      st.mentors.push({ id: 'm' + Date.now().toString(36) + uid++, name, area, skill, minRep: 0, cost: 0 });
       C.news(name + ' joins as a volunteer ' + D.MENTOR_AREAS[area] + ' mentor, at no cost.');
     }
     if (fx.loseMentor) { const i = st.mentors.findIndex((m) => m.name === vars.mentor); if (i >= 0) C.dismiss(i); }
   }
-  C.canChoose = (opt) => !(opt.fx.money < 0 && G.state.team.money < -opt.fx.money);
+  /** '' if an option can be picked, otherwise why not. */
+  C.chooseBlock = function (opt) {
+    const st = G.state, fx = opt.fx;
+    if (fx.money < 0 && st.team.money < -fx.money) return 'Not enough money';
+    if (fx.addMentor && st.mentors.length >= C.mentorSlots()) return 'No free mentor slot';
+    if (fx.recruit && st.students.length >= 15) return 'The roster is full';
+    return '';
+  };
+  C.canChoose = (opt) => !C.chooseBlock(opt);
   C.decide = function (msgId, index) {
     const st = G.state, m = st.inbox.find((x) => x.id === msgId);
     if (!m || m.done) return false;
@@ -671,7 +689,8 @@
     if (opt.risk) {
       const r = G.rand() < opt.risk.p ? opt.risk.win : opt.risk.lose;
       applyFx(r.fx, m.vars);
-      m.result = fill(r.text, m.vars);
+      // {amount} in an outcome text is the money it actually paid, after this message's scale.
+      m.result = fill(r.text, Object.assign({}, m.vars, { amount: r.fx.money ? U.money(Math.abs(r.fx.money)) : '' }));
     }
     return true;
   };
@@ -830,7 +849,7 @@
   C.dismiss = function (i) {
     const st = G.state, m = st.mentors.splice(i, 1)[0];
     if (m && st.compass === m.name) st.compass = null;
-    if (m && st.driveTeam.coach === 'm:' + m.name) { st.driveTeam.coach = null; C.autoDriveTeam(); }
+    if (m && st.driveTeam.coach === 'm:' + C.mentorKey(m)) { st.driveTeam.coach = null; C.autoDriveTeam(); }
   };
   /** One mentor per season can be put forward for the Compass Award. */
   C.nominate = function (i) { const m = G.state.mentors[i]; if (m) G.state.compass = m.name; };

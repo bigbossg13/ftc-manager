@@ -50,7 +50,7 @@
   /** A subsystem's stat one level up. */
   function nextStat(subId) {
     const s = G.state.robot.subs[subId], c = C.concept(subId);
-    return s.level === 0 ? Math.min(100, c.base + c.per + C.skillStat(subId)) : Math.min(100, C.stat(subId) + c.per);
+    return s.level === 0 ? Math.min(100, c.base + c.per + C.perk(subId, 'stat') + C.skillStat(subId)) : Math.min(100, C.stat(subId) + c.per);
   }
   /** Hours of team time a subsystem still needs for its next level. */
   function hoursLeft(subId) {
@@ -83,7 +83,9 @@
     const game = D.game(st.game), ev = C.nextEvent();
     const weeks = ev ? ev.week - st.week : null;
     const base = C.playerPerf();
-    const key = JSON.stringify([st.game, st.week, base, st.plan, D.SUBS.map((s) => { const r = st.robot.subs[s.id]; return [r.concept, r.level, r.active, Math.floor(r.progress), st.alloc[s.id] || 0]; }), st.inventory, st.team.money, ev && ev.week]);
+    const key = JSON.stringify([st.game, st.week, base, st.plan, D.SUBS.map((s) => { const r = st.robot.subs[s.id]; return [r.concept, r.level, r.active, Math.floor(r.progress), st.alloc[s.id] || 0]; }), st.inventory, st.team.money, ev && ev.week,
+      // Anything that changes how fast work goes or how many hours are free.
+      C.hours(), C.used(), D.SUBS.map((s) => C.eff(s.id)), C.eff('test'), C.eff('practice'), st.practice, st.robot.rel]);
     if (cache.key === key) return cache.value;
 
     const other = rival(fieldRating(ev), ev ? ev.week : st.week);
