@@ -27,20 +27,23 @@
   E.hasPlayer = (m) => m.red.concat(m.blue).includes('P');
   E.avg = (ev, id) => { const s = ev.stats[id]; return s.n ? s.contrib / s.n : 0; };
 
-  function entry(ev, id, plan) {
+  function entry(ev, id, plan, m) {
     const t = E.team(ev, id);
-    return { id, num: t.num, name: t.name, isPlayer: !!t.isPlayer, perf: t.isPlayer ? G.Career.playerPerf() : t.perf, plan: t.isPlayer ? plan : null };
+    // A robot that failed inspection sits out its first qualification matches.
+    const noShow = t.isPlayer && m && m.kind === 'qual' && ev.noShow > 0;
+    return { id, num: t.num, name: t.name, isPlayer: !!t.isPlayer, perf: t.isPlayer ? G.Career.playerPerf() : t.perf, plan: t.isPlayer ? plan : null, noShow };
   }
 
   /** Build a live match object for a schedule/playoff entry. */
   E.build = function (ev, m, plan) {
-    return G.Match.create(D.game(ev.game || G.state.game), m.red.map((id) => entry(ev, id, plan)), m.blue.map((id) => entry(ev, id, plan)), Math.floor(G.rand() * 4294967296));
+    return G.Match.create(D.game(ev.game || G.state.game), m.red.map((id) => entry(ev, id, plan, m)), m.blue.map((id) => entry(ev, id, plan, m)), Math.floor(G.rand() * 4294967296));
   };
 
   /** Record a finished match and move the event forward. */
   E.complete = function (ev, m, res) {
     m.res = { r: res.r, b: res.b };
-    if (E.hasPlayer(m)) ev.crewLocked = true; // the event crew is set once you have played
+    if (E.hasPlayer(m) && m.kind === 'qual' && ev.noShow > 0) ev.noShow--;
+    if (E.hasPlayer(m)) { ev.crewLocked = true; if (ev.type !== 'offseason') G.Career.matchWear(); } // the event crew is set once you have played
     if (m.kind === 'qual') {
       [m.red, m.blue].forEach((al, side) => al.forEach((id) => {
         const s = ev.stats[id], mine = side ? res.b : res.r, theirs = side ? res.r : res.b;
@@ -63,17 +66,19 @@
   /** What your scouts believe about a team: the truth blurred by how good the
       scouting is and how few matches they have watched. null if unseen. */
   E.scout = function (ev, id) {
-    const t = E.team(ev, id), n = ev.stats[id].n;
+    const t = E.team(ev, id), here = ev.stats[id].n, before = E.scoutedBefore(id), n = here + before * 0.5;
     if (!n) return null;
     const p = t.isPlayer ? G.Career.playerPerf() : t.perf;
     const acc = G.Career.scoutAccuracy(ev.scouts);
     const rng = G.Rng((ev.scoutSeed || 1) + ev.teams.indexOf(t) * 7919);
     const amp = t.isPlayer ? 0 : (100 - acc) / 100 * 34 / Math.sqrt(n);
     const see = (v) => Math.round(G.U.clamp(v + (rng() * 2 - 1) * amp, 0, 100));
-    const r = { auto: see(p.auto), tele: see((p.speed + p.intake + p.scorer) / 3), end: see(p.endgame), rel: see(p.rel), seen: n };
+    const r = { auto: see(p.auto), tele: see((p.speed + p.intake + p.scorer) / 3), end: see(p.endgame), rel: see(p.rel), seen: here, before };
     r.power = Math.round(0.2 * r.auto + 0.5 * r.tele + 0.2 * r.end + 0.1 * r.rel);
     return r;
   };
+  /** Matches your scouts watched this team play at earlier events this season (their notes count half). */
+  E.scoutedBefore = (id) => ((G.state && G.state.scoutBook) || {})[id] || 0;
   /** Rank pick options for the player's alliance, best fit first, each with a reason. */
   E.recommend = function (ev, options) {
     const me = G.Career.playerPerf();
@@ -85,6 +90,7 @@
       const s = E.scout(ev, id);
       // With nothing scouted, fall back on the public numbers everyone can see.
       if (!s) return { id, score: E.avg(ev, id) / maxAvg * 50, reason: 'Not scouted: going on match results alone', scout: null };
+      if (!ev.stats[id].n) return { id, score: s.power, reason: 'From notes at earlier events', scout: s };
       // A partner who covers what your robot lacks is worth more than raw strength.
       const fit = 0.1 * Math.max(0, s.end - me.endgame) + 0.1 * Math.max(0, s.auto - me.auto);
       const best = [['auto', 'Strong autonomous'], ['tele', 'Fast teleop cycles'], ['end', 'Strong endgame'], ['rel', 'Rarely breaks down']].sort((a, b) => (s[b[0]] - mean[b[0]]) - (s[a[0]] - mean[a[0]]))[0];
@@ -107,15 +113,29 @@
     while (sel.alliances.length < 4) {
       const used = taken(ev);
       const cap = sel.order.find((id) => !used.includes(id));
-      const avail = sel.order.filter((id) => id !== cap && !used.includes(id));
+      // A team that declined an invitation cannot be picked again, though it can still captain.
+      const avail = sel.order.filter((id) => id !== cap && !used.includes(id) && !(ev.declined || []).includes(id));
       let pick;
       if (cap === 'P') {
         if (!ev.playerPick) return { need: 'pick', options: avail, seed: sel.alliances.length + 1 };
         pick = ev.playerPick; ev.playerPick = null;
       } else {
-        // Captains scout by average contribution, imperfectly.
-        let best = -1;
-        avail.forEach((id) => { const v = (E.avg(ev, id) + 3) * (0.8 + 0.4 * G.rand()); if (v > best) { best = v; pick = id; } });
+        if (!ev.aiPick) {
+          // Captains scout by average contribution, imperfectly.
+          let best = -1;
+          avail.forEach((id) => { const v = (E.avg(ev, id) + 3) * (0.8 + 0.4 * G.rand()); if (v > best) { best = v; ev.aiPick = id; } });
+        }
+        if (ev.aiPick === 'P') {
+          if (ev.inviteAnswer == null) return { need: 'invite', from: cap, seed: sel.alliances.length + 1 };
+          const yes = ev.inviteAnswer;
+          ev.inviteAnswer = null; ev.aiPick = null;
+          if (!yes) {
+            (ev.declined = ev.declined || []).push('P');
+            ev.feed.push('Team ' + G.state.team.number + ' declines the invitation from ' + E.team(ev, cap).num + '.');
+            continue;
+          }
+          pick = 'P';
+        } else { pick = ev.aiPick; ev.aiPick = null; }
       }
       sel.alliances.push([cap, pick]);
       ev.feed.push('Alliance ' + sel.alliances.length + ': ' + E.team(ev, cap).num + ' selects ' + E.team(ev, pick).num + ' ' + E.team(ev, pick).name);
@@ -135,7 +155,8 @@
   function awards(ev) {
     const order = E.rankings(ev), n = order.length, done = [];
     const P = G.state.awards;
-    const val = (id, k) => { const t = E.team(ev, id); return t.isPlayer ? Math.min(100, P[k === 'port' ? 'portfolio' : 'outreach']) : t[k]; };
+    // An alum on the panel sits out your interview, but the judges know your story.
+    const val = (id, k) => { const t = E.team(ev, id); return t.isPlayer ? Math.min(100, P[k === 'port' ? 'portfolio' : 'outreach'] + (ev.alumJudge ? 4 : 0)) : t[k]; };
     const robot = (id) => { const p = E.team(ev, id).isPlayer ? G.Career.playerPerf() : E.team(ev, id).perf; return (p.speed + p.intake + p.scorer + p.endgame + p.auto + p.rel) / 6; };
     const give = (name, fn) => {
       let best = null, bv = -1;
@@ -176,7 +197,7 @@
   }
 
   /** Simulate until the player has something to do.
-      Returns { need: 'match', match } | { need: 'pick', options } | { need: 'done' }. */
+      Returns { need: 'match', match } | { need: 'pick', options } | { need: 'invite', from, seed } | { need: 'done' }. */
   E.advance = function (ev) {
     for (;;) {
       if (ev.stage === 'quals') {

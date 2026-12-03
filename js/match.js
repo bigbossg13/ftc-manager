@@ -34,7 +34,7 @@
       const k = plan.auto === 'bold' ? 1.6 : plan.auto === 'safe' ? 0.5 : 1;
       const r = { side, idx, id: e.id, num: e.num, name: e.name, isPlayer: !!e.isPlayer, perf: e.perf, plan,
         x: p[0], y: p[1], px: p[0], py: p[1], tx: p[0], ty: p[1], state: 'idle', timer: 0, goal: null,
-        carrying: true, disabled: 0, dead: false, pts: 0, scored: 0, endTier: -1, endDone: false, moved: false, endNow: false,
+        carrying: true, disabled: 0, dead: !!e.noShow, noShow: !!e.noShow, pts: 0, scored: 0, endTier: -1, endDone: false, moved: false, endNow: false,
         autoBroken: rng() < U.clamp((0.5 - e.perf.auto * 0.005) * k, 0.02, 0.8),
         autoLeft: Math.max(0, Math.floor(e.perf.auto / 28) + (plan.auto === 'bold' ? 1 : plan.auto === 'safe' ? -1 : 0)) };
       const tier = bestTier(game, r);
@@ -43,6 +43,7 @@
       const margin = plan.end === 'early' ? 9 : plan.end === 'late' ? 1 : 4;
       r.endAt = Math.max(T.endgame, T.total - (0.5 / v + r.endTime + margin));
       m.robots.push(r);
+      if (r.noShow) log(m, side, r.num + ' did not get through inspection in time and sits this match out');
     }));
     return m;
   };
@@ -123,9 +124,11 @@
       else { r.disabled = 4 + rng() * 14; log(m, r.side, r.num + U.pick([' has a jammed mechanism', ' browns out', ' throws a chain', ' loses a servo horn'], rng)); }
       return;
     }
-    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100) * risk) {
-      m.score[1 - r.side].pen += T.penalty;
-      log(m, r.side, 'Penalty on ' + r.num + ' (+' + T.penalty + ' to ' + (r.side ? 'Red' : 'Blue') + ')');
+    // Fouls: drivers who push or lack practice commit more, and a worn robot sheds parts on the field.
+    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100) * risk) {
+      const major = rng() < (pace === 'push' ? 0.25 : 0.1), pts = major ? T.major : T.penalty;
+      m.score[1 - r.side].pen += pts;
+      log(m, r.side, (major ? 'Major penalty on ' : 'Penalty on ') + r.num + (major ? U.pick([' for contact in the protected zone', ' for pinning', ' for a game element outside the field'], rng) : '') + ' (+' + pts + ' to ' + (r.side ? 'Red' : 'Blue') + ')');
     }
     if (r.state === 'done' || (auto && (r.autoBroken || r.state === 'wait'))) return;
 
