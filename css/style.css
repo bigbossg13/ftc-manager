@@ -160,3 +160,9 @@ footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(
 .regions .opt { margin: 0; }
 .rstats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; color: var(--muted, #9aa5b8); }
 .rstats b { color: inherit; filter: brightness(1.35); }
+.advice { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--panel2); margin-top: 6px; font-size: 14px; border-left: 3px solid var(--line); }
+.advice.k-best { border-left-color: var(--accent); }
+.advice.k-warn { border-left-color: var(--bad, #e5484d); }
+.advice.k-good { border-left-color: var(--good); }
+.advice.k-idea { border-left-color: #3e7bfa; }
+.advice .ai { text-align: center; }

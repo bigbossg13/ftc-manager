@@ -24,6 +24,7 @@ The game autosaves to the browser's local storage.
 - **Inbox.** Decisions land on your desk (sponsor requests, breakdowns, student issues) and must be answered before the calendar moves on. Nearly forty kinds, and each one rolls its own costs and payoffs, so the same decision plays out differently. On top of that, unprompted happenings (snow days, viral videos, surprise donations, breakthroughs, team drama) hit the team without warning.
 - **Mentors cost money.** Each mentor has per-season expenses, billed when they join and every offseason. Any mentor can take the drive coach role in place of a student; a Drive Coach mentor is rated highest, and the freed student joins the event crew.
 - **Robot design.** Five subsystems (drivetrain, intake, scoring mechanism, endgame, software), each with three design concepts that trade cost and build time against their ceiling. Experience with a concept carries into later seasons.
+- **Build lead's advice.** In season, the Build screen recommends what to work on next. It simulates practice matches against teams like the ones at your next event, with and without each upgrade, more testing or more practice, and ranks them by points gained per hour of work. It also flags projects that won't finish in time, scoring thresholds you're close to, concepts that top out too low and a better match-plan scoring focus, with one-click buttons to act.
 - **Weekly planning.** Split the team's weekly hours, shown as one stacked bar, between building, testing, driver practice, the engineering portfolio, outreach, fundraising and training.
 - **Events.** Qualifiers, a Regional Championship and a World Championship with qualification matches, rankings, alliance selection, best-of-three playoffs, judged awards (Inspire, Think, Connect, Design, and the Compass Award for a mentor you nominate) and advancement. Wins and top awards hang orange banners on the Season screen, and winning an event or the Inspire Award brings up a congratulations screen. Winning the Inspire Award at the World Championship is the biggest prize in the game: a gold banner, +25 reputation, a $15,000 windfall, a skill boost for every student, guaranteed sponsor renewals plus new sponsors, extra recruits and an S grade for the season.
 - **Summer vendor launches.** A few new products each preseason that boost or cheapen one subsystem for that season.
@@ -42,6 +43,7 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 | `js/world.js` | Rival teams and how they develop |
 | `js/match.js` | Match engine (used for live, quick-sim and rival matches) |
 | `js/event.js` | Schedule, rankings, alliance selection, playoffs, awards |
+| `js/advice.js` | The build lead's in-season recommendations |
 | `js/career.js` | Team state, weekly work, finances, season rollover |
 | `js/matchview.js` | Live match canvas |
 | `js/ui.js` | All screens |

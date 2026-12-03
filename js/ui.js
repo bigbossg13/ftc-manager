@@ -122,6 +122,21 @@
       (legend ? '<div class="hlegend">' + ids.map((id) => '<span><i style="background:' + ACT_COLORS[id] + '"></i>' + actName(id) + ' ' + hrs(id) + ' h</span>').join('') + (free > 0 ? '<span><i class="free"></i>Idle ' + free + ' h</span>' : '') + '</div>' : '');
   }
   const projHours = (id) => { const std = C.baseHours(id), mine = C.levelWork(id); return mine < std ? mine + ' h (standard ' + std + ' h)' : std + ' h project'; };
+  function adviceCard() {
+    const a = G.Advice && G.Advice.get();
+    if (!a) return '';
+    const icon = { warn: '⚠️', best: '⭐', good: '✅', idea: '💡' };
+    const rows = a.items.map((x) => {
+      let act = '';
+      if (x.start) act = btn('Start it', 'upgrade', x.sub, { cls: 'small primary' });
+      else if (x.assign) act = btn('Add ' + x.assign + ' h', 'alloc', x.sub + ':' + x.assign, { cls: 'small primary' });
+      else if (x.act && !C.locked(x.act)) act = btn('Add 10 h', 'alloc', x.act + ':10', { cls: 'small' });
+      else if (x.plan) act = btn('Change plan', 'plan', x.plan, { cls: 'small' });
+      return '<div class="advice k-' + x.kind + '"><span class="ai">' + icon[x.kind] + '</span><span>' + e(x.text) + '</span><span class="right">' + act + '</span></div>';
+    }).join('');
+    return '<div class="card c12"><div class="row spread"><h3>Build lead\'s advice</h3><span class="muted">' + (a.ev ? 'Next: ' + e(a.ev.name) + (a.weeks > 0 ? ' in ' + a.weeks + ' week' + (a.weeks === 1 ? '' : 's') : ' this week') + ' · ' : '') + 'about ' + Math.round(a.base) + ' points a match against this field today</span></div>' + rows +
+      '<p class="muted" style="margin-top:6px">Estimates come from practice matches against teams like the ones at the next event, so treat them as a guide.</p></div>';
+  }
   function build() {
     const st = G.state;
     const effRow = [['mech', 'Mechanical', 'drive'], ['soft', 'Software', 'software'], ['drive', 'Driving', 'practice'], ['biz', 'Business', 'outreach']].map((x) => '<span class="tag">' + x[1] + ' ×' + C.eff(x[2]).toFixed(2) + '</span>').join(' ');
@@ -151,6 +166,7 @@
     return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>This ' + C.turn() + '\'s plan</h2><span class="muted">Team hours assigned: </span><b>' + C.used() + ' / ' + C.hours() + ' h</b></div>' +
       (C.inPre() ? '<span class="tag">Offseason month: ' + D.HOURS.perStudentMonth + ' h per student + ' + D.HOURS.monthBase + '</span>' : '<div class="row"><span class="muted">Overtime (+18 h, costs morale)</span>' + seg('overtime', st.overtime ? '1' : '0', [['0', 'Off'], ['1', 'On']]) + '</div>') + '</div>' + hoursBar(true) +
       '<p class="muted" style="margin-top:10px">Type hours into any job, or use − and + for steps of 5. Projects and skills keep their hours until they finish; other jobs reset each turn. Efficiency is how much standard work one of your hours gets done: ' + effRow + '</p></div>' +
+      adviceCard() +
       '<div class="card c12"><h3>Robot' + (st.kickoff ? ' · ' + D.game(st.game).name : '') + '</h3><div class="scroll"><table><tr><th>Subsystem</th><th>Design concept</th><th>Level</th><th>Project</th><th class="right">Hours this ' + C.turn() + '</th></tr>' + subs + '</table></div>' +
       '<p class="muted" style="margin-top:8px">The drivetrain can be started in the offseason, before the game is known; everything else waits for kickoff. Advanced concepts need a skill from the Skills page first. Changing a concept halves that subsystem\'s level. Experience with a concept carries into future seasons and makes it quicker to build.</p></div>' +
       '<div class="card c8"><h3>Other work</h3><div class="scroll"><table>' + acts + studyRow + '</table></div></div>' +

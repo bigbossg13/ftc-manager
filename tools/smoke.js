@@ -2,7 +2,7 @@
    Loads the game scripts without a browser and plays whole careers with a
    simple bot, to catch crashes and to eyeball balance. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
-['core', 'data', 'world', 'match', 'event', 'career'].forEach((f) =>
+['core', 'data', 'world', 'match', 'event', 'career', 'advice'].forEach((f) =>
   vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' }));
 const G = globalThis.FTC, C = G.Career, D = G.Data;
 const careers = +process.argv[2] || 5, seasons = +process.argv[3] || 4, format = process.argv[4] || 'qual';
@@ -21,6 +21,7 @@ function botWeek() {
   st.alloc = {};
   (st.offseason || []).forEach((o) => { if (st.team.money > 1500) C.enterOffseason(o.id); });
   if (C.inPre()) { C.startUpgrade('drive'); C.setAlloc('drive', 30); }
+  if (st.kickoff) G.Advice.get(); // exercise the build lead's advice
   if (!st.kickoff) { C.setAlloc('fundraise', 18); D.SKILLS.filter((x) => !C.skillLocked(x.id)).slice(0, 2).forEach((x) => C.setAlloc(C.skillKey(x.id), 25)); C.setAlloc('training', 999); return; }
   D.SUBS.forEach((s) => C.startUpgrade(s.id));
   const active = D.SUBS.filter((s) => st.robot.subs[s.id].active).map((s) => s.id);
