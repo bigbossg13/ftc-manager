@@ -23,20 +23,27 @@
   }
 
   /** The regional pool the player competes against all season. */
-  W.create = function (playerNum) {
+  W.create = function (playerNum, strength) {
     const used = {}; used[playerNum] = 1;
-    const teams = [];
-    for (let i = 0; i < 60; i++) teams.push(makeTeam('t' + i, U.clamp(48 + U.bell() * 34, 14, 90), used));
-    return { teams };
+    const teams = [], s = strength || 0;
+    for (let i = 0; i < 60; i++) teams.push(makeTeam('t' + i, U.clamp(48 + s + U.bell() * 34, 14, 92), used));
+    // Two local programs with a long history in this region. (One of them always turns up near the top.)
+    [[23511, 74], [23383, 0]].forEach(([num, floor], i) => {
+      if (used[num]) return;
+      teams[i].num = num; used[num] = 1;
+      teams[i].rating = Math.max(teams[i].rating, floor);
+    });
+    return { teams, strength: s };
   };
 
   /** Elite field from other regions for the World Championship. */
-  W.elite = function (n) {
+  W.elite = function (n, home) {
     const used = {}; used[G.state.team.number] = 1;
+    const others = D.REGIONS.filter((r) => r !== home);
     const out = [];
     for (let i = 0; i < n; i++) {
       const t = makeTeam('w' + i, U.clamp(80 + U.bell() * 17, 62, 98), used);
-      t.name += ' (' + U.pick(D.REGIONS) + ')';
+      t.name += ' (' + U.pick(others) + ')';
       out.push(t);
     }
     return out;
@@ -60,7 +67,7 @@
   /** Between seasons: programs rise and fall, with a pull toward the middle. */
   W.newSeason = function (world) {
     world.teams.forEach((t) => {
-      t.rating = Math.round(U.clamp(t.rating + U.bell() * 12 + (50 - t.rating) * 0.08, 12, 94));
+      t.rating = Math.round(U.clamp(t.rating + U.bell() * 12 + (50 + (world.strength || 0) - t.rating) * 0.08, 12, 94));
       t.port = Math.round(U.clamp(t.port + U.bell() * 15, 0, 100));
       t.out = Math.round(U.clamp(t.out + U.bell() * 15, 0, 100));
       t.qr = false;

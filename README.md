@@ -14,18 +14,22 @@ The game autosaves to the browser's local storage.
 
 - **Five-season career** through POWERPLAY, CENTERSTAGE, INTO THE DEEP, DECODE and BIOBUZZ. Or play any one game, including five simulated ones, as a **single season** graded S to D. Students graduate, recruits arrive, sponsors renew or leave, rival programs rise and fall.
 - **A new game every season**, revealed at kickoff, each with different scoring, field layouts and endgames, so the best robot changes from year to year.
-- **Two region formats.** Qualifiers, or league play: three league meets with carried-over standings, then a League Tournament.
+- **Pick your home region.** Ten regions, each with its own format (qualifiers, or league play: three league meets with carried-over standings, then a League Tournament), field strength, travel costs, sponsor money and number of Worlds spots. The regional championship is named after your region. Region profiles are made up for gameplay.
 - **A year in two speeds.** The offseason (May to August) is played a month at a time; from kickoff in September you plan week by week.
-- **Parts inventory and shop.** Upgrades are built from parts. Parts are cheaper in the offseason and can sell out once the season starts; leftovers carry over and half of last year's robot is salvaged.
+- **Parts inventory and shop.** Upgrades are built from parts. Parts are cheaper in the offseason. Once the season starts the shop can sell out of a part or two for a week (motors, servos, sensors and wheels most often, most of all right after kickoff), but upgrades never stall: whatever the shop is out of comes from a second vendor at a 60% premium, so stocking up over the summer saves money; leftovers carry over and half of last year's robot is salvaged.
 - **Field preorders.** Preorder a half or full set of the season's game elements before kickoff to practise on; ordering after the reveal costs 40% more and takes two weeks to arrive.
-- **Offseason events.** Optional summer tournaments played with last season's robot; the drivetrain can also be started before kickoff.
+- **Offseason events.** Optional summer tournaments played with an offseason robot, built in up to three stages on the Build page over the summer: returning teams rebuild last season's robot, rookies build one for an older game. Work stops at kickoff; the drivetrain can also be started before kickoff.
 - **Scouting.** At events, students off the drive team are split between scouting and the pit. Scouts rate other teams and recommend alliance picks; pit crew add reliability.
-- **Skill tree.** Sixteen team skills across mechanical, software, drive team and business, studied with team hours in or out of season, several at once if you like. Some make work go further; the advanced design concepts need theirs first.
-- **Inbox.** Decisions land on your desk (sponsor requests, breakdowns, student issues) and must be answered before the calendar moves on.
-- **Mentors cost money.** Each mentor has per-season expenses, billed when they join and every offseason.
+- **Summer projects.** Eight one-off offseason jobs on the Build page besides skill study: a robotics summer camp, a code library rewrite and a mechanism prototype library (faster software or mechanism work all season), a driver boot camp on the offseason robot, a sponsor pitch tour, a workshop overhaul, an engineering notebook head start and an alumni night. Each can be done once a summer; anything unfinished at kickoff is shelved.
+- **FLL feeder teams.** Start up to three FIRST LEGO League teams from the Team page. Your students coach them, which costs team hours every turn, and they add outreach and reputation; once a team has run a full season, its kids start joining yours as experienced freshmen.
+- **Workshop.** Thirteen pieces of equipment in four groups (build, software and electrical, driving, team): printers, a CNC router and a lathe speed up building; an electronics bench, battery station and practice drivetrain help testing, reliability and driver practice; a camera kit, pit display, bigger workshop and team van help outreach, hours, mentor slots and travel costs.
+- **Skill tree.** Twenty-four team skills across mechanical, shooter, electrical, software, drive team and business, studied with team hours in or out of season, several at once if you like. Some make work go further; the advanced design concepts need theirs first. Most skills have three levels: each costs more hours, and level 2 makes the effect ×1.5 and level 3 doubles it. When seniors graduate they can take know-how with them, and a skill may slip a level; mentors in that branch and a strong engineering portfolio protect it, and the season review shows the risk per branch. Shooter skills pay off most in games with a flywheel or launcher scorer; Electrical skills add reliability, auto, speed and endgame.
+- **Inbox.** Decisions land on your desk (sponsor requests, breakdowns, student issues) and must be answered before the calendar moves on. Nearly forty kinds, and each one rolls its own costs and payoffs, so the same decision plays out differently. On top of that, unprompted happenings (snow days, viral videos, surprise donations, breakthroughs, team drama) hit the team without warning.
+- **Mentors cost money.** Each mentor has per-season expenses, billed when they join and every offseason. The mentor market opens twice a year, in May and at kickoff in September: volunteers you have not brought on move on and a new group arrives. Any mentor can take the drive coach role in place of a student; a Drive Coach mentor is rated highest, and the freed student joins the event crew.
 - **Robot design.** Five subsystems (drivetrain, intake, scoring mechanism, endgame, software), each with three design concepts that trade cost and build time against their ceiling. Experience with a concept carries into later seasons.
+- **Build lead's advice.** In season, the Build screen recommends what to work on next. It simulates practice matches against teams like the ones at your next event, with and without each upgrade, more testing or more practice, and ranks them by points gained per hour of work. It also flags projects that won't finish in time, scoring thresholds you're close to, concepts that top out too low and a better match-plan scoring focus, with one-click buttons to act.
 - **Weekly planning.** Split the team's weekly hours, shown as one stacked bar, between building, testing, driver practice, the engineering portfolio, outreach, fundraising and training.
-- **Events.** Qualifiers, a Regional Championship and a World Championship with qualification matches, rankings, alliance selection, best-of-three playoffs, judged awards (Inspire, Think, Connect, Design, and the Compass Award for a mentor you nominate) and advancement. Wins and top awards hang orange banners on the Season screen.
+- **Events.** Qualifiers, a Regional Championship and a World Championship with qualification matches, rankings, alliance selection, best-of-three playoffs, judged awards (Inspire, Think, Connect, Design, and the Compass Award for a mentor you nominate) and advancement. Wins and top awards hang orange banners on the Season screen, and winning an event or the Inspire Award brings up a congratulations screen. Winning the Inspire Award at the World Championship is the biggest prize in the game: a gold banner, +25 reputation, a $15,000 windfall, a skill boost for every student, guaranteed sponsor renewals plus new sponsors, extra recruits and an S grade for the season.
 - **Summer vendor launches.** A few new products each preseason that boost or cheapen one subsystem for that season.
 - **Four-person drive team:** driver, operator, drive coach and human player.
 - **Live 2 v 2 matches** drawn on a top-down field: 30 s autonomous, two minutes of teleop, endgame in the last 30 s. Set a match plan beforehand and make coach calls during the match, or quick-sim it.
@@ -42,6 +46,7 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 | `js/world.js` | Rival teams and how they develop |
 | `js/match.js` | Match engine (used for live, quick-sim and rival matches) |
 | `js/event.js` | Schedule, rankings, alliance selection, playoffs, awards |
+| `js/advice.js` | The build lead's in-season recommendations |
 | `js/career.js` | Team state, weekly work, finances, season rollover |
 | `js/matchview.js` | Live match canvas |
 | `js/ui.js` | All screens |
@@ -53,7 +58,7 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 node tools/smoke.js 5 6 league
 ```
 
-plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage.
+plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage. Add a starting situation and a region to test one, e.g. `node tools/smoke.js 5 3 qual normal romania`. A region sets the format itself.
 
 ## Ideas for later
 

@@ -254,17 +254,29 @@
 
   /* ---- Skill tree: team know-how, studied with hours like any other job, in or
      out of season, several at once if you like. Each skill needs the one named
-     in req first. Skills are kept for good. ---- */
-  const sk = (id, branch, name, hours, req, desc) => ({ id, branch, name, hours, req, desc });
-  D.BRANCHES = { mech: 'Mechanical', soft: 'Software', drive: 'Drive Team & Pit', biz: 'Business' };
+     in req first (at level 1). Skills are kept for good. Most skills can be
+     studied up to SKILL_MAX levels: each level costs more hours and makes the
+     effect stronger. Skills that only unlock a design concept have one level. ---- */
+  const sk = (id, branch, name, hours, req, desc, max) => ({ id, branch, name, hours, req, desc, max: max || 3 });
+  D.BRANCHES = { mech: 'Mechanical', shoot: 'Shooter', elec: 'Electrical', soft: 'Software', drive: 'Drive Team & Pit', biz: 'Business' };
+  /* Which student skill (and mentor area) a branch is studied with. */
+  D.BRANCH_SKILL = { mech: 'mech', shoot: 'mech', elec: 'soft', soft: 'soft', drive: 'drive', biz: 'biz' };
   D.SKILLS = [
     sk('cad', 'mech', 'CAD & Design Reviews', 40, null, 'Mechanical projects take 10% fewer hours.'),
     sk('fab', 'mech', 'Custom Fabrication', 60, 'cad', 'Upgrades knock reliability down 40% less.'),
-    sk('swerve', 'mech', 'Swerve Drive Design', 90, 'fab', 'Unlocks the Coaxial Swerve drivetrain.'),
-    sk('mechs', 'mech', 'Advanced Mechanisms', 90, 'fab', 'Unlocks the advanced intake, scoring and endgame concepts.'),
+    sk('swerve', 'mech', 'Swerve Drive Design', 90, 'fab', 'Unlocks the Coaxial Swerve drivetrain.', 1),
+    sk('mechs', 'mech', 'Advanced Mechanisms', 90, 'fab', 'Unlocks the advanced intake, scoring and endgame concepts.', 1),
+    sk('flywheel', 'shoot', 'Flywheel Tuning', 40, null, '+4 Scoring in launcher games, +1 in others.'),
+    sk('ballistics', 'shoot', 'Trajectory Modelling', 60, 'flywheel', '+3 Auto and +2 Scoring in launcher games.'),
+    sk('feeder', 'shoot', 'Feeder & Indexer Design', 60, 'flywheel', 'Scoring upgrades take 15% fewer hours in launcher games.'),
+    sk('autoaim', 'shoot', 'Auto-Aim', 90, 'ballistics', '+5 Scoring in launcher games.'),
+    sk('wiring', 'elec', 'Clean Wiring', 30, null, '+3 reliability at events: fewer loose connectors.'),
+    sk('power', 'elec', 'Power Management', 50, 'wiring', 'Upgrades knock reliability down 20% less; fewer brownouts.'),
+    sk('sensors', 'elec', 'Sensor Integration', 60, 'wiring', '+3 Auto from better sensing.'),
+    sk('motorctl', 'elec', 'Motor Control Tuning', 80, 'power', '+3 Speed and +2 Endgame from tuned current limits and PID.'),
     sk('vcs', 'soft', 'Version Control & Code Reviews', 30, null, 'Software projects take 15% fewer hours.'),
     sk('paths', 'soft', 'Path Following', 60, 'vcs', '+5 Auto once software is started.'),
-    sk('vision', 'soft', 'Computer Vision', 90, 'paths', 'Unlocks the Vision + Dead Wheels software concept.'),
+    sk('vision', 'soft', 'Computer Vision', 90, 'paths', 'Unlocks the Vision + Dead Wheels software concept.', 1),
     sk('assist', 'soft', 'Driver-Assist Automation', 80, 'paths', '+6 drive team rating.'),
     sk('drills', 'drive', 'Structured Drive Practice', 30, null, 'Driver practice is 25% more effective.'),
     sk('checklists', 'drive', 'Pit Crew Checklists', 50, 'drills', 'Test & Tune is 25% more effective and reliability can reach 99.'),
@@ -276,6 +288,9 @@
     sk('judging', 'biz', 'Portfolio & Judging Prep', 60, 'brand', 'Portfolio work is 30% more effective.'),
   ];
   D.skill = (id) => D.SKILLS.find((x) => x.id === id);
+  /* Level n of a skill costs hours × LEVEL_COST[n - 1]; its effect is × LEVEL_POWER[n - 1]. */
+  D.SKILL_LEVEL_COST = [1, 1.75, 2.5];
+  D.SKILL_LEVEL_POWER = [1, 1.5, 2];
   /* Design concepts that need a skill before the team can build them. */
   D.CONCEPT_REQ = { swerve: 'swerve', active: 'mechs', s3: 'mechs', fast: 'mechs', vision: 'vision' };
   /* Skills that make an activity's hours go further. */
@@ -288,6 +303,35 @@
     { id: 'invitational', month: 2, name: 'Midsummer Invitational', tier: 'elite', fee: 250, minRep: 40, desc: 'The region\'s strongest programs, by invitation.' },
     { id: 'classic', month: 3, name: 'Preseason Classic', tier: 'open', fee: 120, minRep: 0, desc: 'An open tournament to close out the summer.' },
   ];
+  /* ---- Offseason robot: built in stages over the summer for offseason events.
+     A rookie builds one from scratch for a practice game; a returning team
+     rebuilds last season's robot. hours are standard hours, cost is cash. ---- */
+  D.OFFBOT = {
+    stages: 3,
+    fresh: { hours: [40, 45, 55], cost: [300, 250, 250], per: 10, base: { speed: 30, intake: 30, scorer: 30, endgame: 24, auto: 20, rel: 72 } },
+    rebuild: { hours: [25, 35, 45], cost: [150, 200, 250], per: 5 },
+  };
+  /* ---- Summer projects: one-off jobs for the offseason months, each done at
+     most once a summer. hours are standard hours; skill is the efficiency
+     they use; cost is paid when the project starts; fx lands when it is
+     finished (work: fraction off this season's hours for those subsystems). ---- */
+  const sp = (id, name, hours, cost, skill, fx, desc, need) => ({ id, name, hours, cost, skill, fx, desc, need });
+  D.SUMMER = [
+    sp('camp', 'Robotics summer camp', 40, 200, 'biz', { outreach: 12, money: 700, rep: 1 }, 'A week-long camp for middle schoolers. Tuition covers the kits and then some.'),
+    sp('codelib', 'Rewrite the code library', 35, 0, 'soft', { work: { software: 0.2 } }, 'Clean up last year\'s code into a shared library: this season\'s software work goes faster.'),
+    sp('protolib', 'Mechanism prototype library', 40, 150, 'mech', { work: { intake: 0.12, scorer: 0.12, endgame: 0.12 } }, 'Build and test common mechanisms before the reveal, so the real ones go quicker.'),
+    sp('drivecamp', 'Driver boot camp', 25, 0, 'drive', { practice: 15, train: 1 }, 'Drills and timed runs on the offseason robot.', 'robot'),
+    sp('tour', 'Sponsor pitch tour', 25, 0, 'biz', { money: 900, rep: 1 }, 'Visit local businesses with a robot and a slide deck.'),
+    sp('overhaul', 'Workshop overhaul', 20, 0, 'mech', { morale: 10, parts: { hardware: 10, structure: 4 } }, 'Sort, label and fix up the workshop. Something always turns up in the back of a drawer.'),
+    sp('notebook', 'Engineering notebook head start', 20, 0, 'biz', { portfolio: 10 }, 'Document the summer\'s work and set up the notebook before the season rush.'),
+    sp('alumni', 'Alumni night', 15, 100, 'biz', { morale: 6, rep: 1, train: 3 }, 'Invite graduates back to teach a workshop and tell stories.'),
+  ];
+  D.summer = (id) => D.SUMMER.find((x) => x.id === id);
+  /* ---- Mentor backgrounds: flavour only. ---- */
+  D.MENTOR_BG = ['Mechanical engineer', 'Software developer', 'Retired machinist', 'Parent volunteer', 'College engineering student', 'Former FTC student',
+    'High school physics teacher', 'Electrician', 'Small business owner', 'Former FRC 2147 student', 'Former FRC 4513 mentor', 'Aerospace technician'];
+  /* ---- FIRST LEGO League feeder teams the program starts and mentors. ---- */
+  D.FLL = { start: 400, renew: 150, max: 3, hoursWeek: 3, hoursMonth: 10, outreachWeek: 1.5, outreachMonth: 4, names: ['Juniors', 'Cubs', 'Sparks', 'Bricks', 'Minis'] };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
 
   /* ---- Season field kits: this year's game elements to practise on. Preordered
@@ -300,13 +344,19 @@
   D.FIELD_DELAY = 2; // weeks to arrive when ordered after kickoff
 
   D.FACILITIES = [
-    { id: 'printer', name: '3D Printer', cost: 400, desc: '+10% build speed' },
-    { id: 'cnc', name: 'CNC Router', cost: 1500, desc: '+15% build speed' },
-    { id: 'field', name: 'Field Perimeter & Tiles', cost: 700, desc: '+30% driver practice and testing, every season' },
-    { id: 'sensors', name: 'Sensor & Odometry Kit', cost: 500, desc: '+20% software progress' },
-    { id: 'laptops', name: 'Team Laptops', cost: 700, desc: '+10% software and portfolio' },
-    { id: 'pit', name: 'Pit Display & Banner', cost: 300, desc: '+15% outreach and fundraising' },
-    { id: 'space', name: 'Bigger Workshop', cost: 2200, desc: '+6 team hours per week, +1 mentor slot' },
+    { id: 'printer', cat: 'Build', name: '3D Printer', cost: 400, desc: '+10% build speed' },
+    { id: 'cnc', cat: 'Build', name: 'CNC Router', cost: 1500, desc: '+15% build speed' },
+    { id: 'lathe', cat: 'Build', name: 'Lathe & Mini Mill', cost: 1800, desc: '+10% build speed: custom shafts and hubs in-house' },
+    { id: 'sensors', cat: 'Software & electrical', name: 'Sensor & Odometry Kit', cost: 500, desc: '+20% software progress' },
+    { id: 'laptops', cat: 'Software & electrical', name: 'Team Laptops', cost: 700, desc: '+10% software and portfolio' },
+    { id: 'bench', cat: 'Software & electrical', name: 'Electronics Bench', cost: 450, desc: '+20% testing: soldering station, crimpers and a bench supply' },
+    { id: 'batteries', cat: 'Software & electrical', name: 'Battery Charging Station', cost: 250, desc: '+2 reliability at events: every battery goes on the field full' },
+    { id: 'field', cat: 'Driving', name: 'Field Perimeter & Tiles', cost: 700, desc: '+30% driver practice and testing, every season' },
+    { id: 'practicebot', cat: 'Driving', name: 'Practice Drivetrain', cost: 900, desc: '+20% driver practice: drivers train while the real robot is in pieces' },
+    { id: 'pit', cat: 'Team', name: 'Pit Display & Banner', cost: 300, desc: '+15% outreach and fundraising' },
+    { id: 'camera', cat: 'Team', name: 'Camera & Editing Kit', cost: 350, desc: '+10% portfolio and outreach: build videos and photos' },
+    { id: 'space', cat: 'Team', name: 'Bigger Workshop', cost: 2200, desc: '+6 team hours per week, +1 mentor slot' },
+    { id: 'van', cat: 'Team', name: 'Team Van & Trailer', cost: 3000, desc: '25% off event entry and travel' },
   ];
 
   /* ---- Vendor products. A few launch each summer and last one season. ---- */
@@ -340,7 +390,13 @@
      refill by RESTOCK of the maximum each week unless that part sells out. */
   D.STOCK_MAX = { motor: 24, servo: 20, structure: 36, wheels: 10, sensor: 14, hardware: 48 };
   D.RESTOCK = 0.4;
-  D.SELLOUT = { rush: 0.3, rushWeeks: 4, normal: 0.12 };
+  /* Each week a few parts may sell out for that week. rush/normal give the
+     chance of each sell-out roll (two rolls a week in the kickoff rush, one
+     after); weight is how likely each part is to be the one that goes, so
+     specialty parts sell out far more often than structure and hardware. */
+  D.SELLOUT = { rush: [1, 0.4], rushWeeks: 4, normal: [0.3], weight: { motor: 3, servo: 2, sensor: 2, wheels: 2, structure: 0.6, hardware: 0.4 } };
+  /** A second vendor always has stock, at a premium on top of the shop price. */
+  D.ALT_VENDOR = { name: 'a second vendor', markup: 0.6 };
   D.SALVAGE = 0.5;
   D.STARTER_PARTS = { motor: 2, servo: 2, structure: 6, wheels: 1, sensor: 0, hardware: 10 };
   /* Parts for one level of each concept. Levels 4-6 need double, 7-9 triple, 10 four times. */
@@ -355,8 +411,17 @@
   /* ---- Inbox: decisions that land on the manager's desk. fx keys: money, rep,
      morale, hours (this turn), rel, practice, portfolio, outreach, train (skill
      gains), parts, loseMentor. risk: { p, win: { fx, text }, lose: { fx, text } }. ---- */
-  const o = (label, fx, risk) => ({ label, fx: fx || {}, risk });
+  const o = (label, fx, risk, after) => ({ label, fx: fx || {}, risk, after });
   D.INBOX = [
+    { id: 'frcshop', when: 'any', from: 'FRC 4513', title: 'Machine shop time', body: 'The FRC team across town, 4513, has a free weekend on their machine shop and offers your team a slot. Their mentors will supervise.',
+      options: [o('Send the build team with a parts list', { hours: -6, money: -60, rel: 3, train: 2 }, null, 'The build team came back with a box of perfectly machined parts and strong opinions about tolerances.'), o('Send a couple of students to learn', { hours: -3, train: 2 }), o('Thanks, but not this time')] },
+    { id: 'frcbuild', when: 'season', need: 'many', from: '{student}', title: 'Two robots at once', body: '{student} has been asked to join an FRC team for build season too. It means fewer hours here for a few weeks.',
+      options: [o('Go for it, and bring back what you learn', { hours: -8, morale: 4, skillUp: 6 }, null, '{student} came back talking about swerve modules and bumper rules, and taught the rest of the team a few tricks.'), o('Ask them to stay focused on FTC', { morale: -4 })] },
+    { id: 'decade', when: 'any', need: 'decade', from: 'Team captain', title: 'Ten years of {mentor}',
+      body: '{mentor} first walked into a robotics room as a rookie on team 23383 and never really left: this is their tenth year with the program, student years included. The students found out, and they want to make a very big deal of it.',
+      options: [o('Let them throw the surprise party', { money: -150, morale: 14, rep: 1 }, null, 'Banner, cake, a slideshow with some truly embarrassing build photos. {mentor} pretended not to cry.'),
+        o('Help them track down the alumni of 23511, the first team {mentor} ever mentored, for a tribute video', { hours: -6, morale: 10, outreach: 5, portfolio: 3 }, null, 'Messages poured in from the 23511 alumni, now at colleges and jobs all over. The video got played twice at the end-of-season banquet.'),
+        o('A card signed by everyone', { morale: 5 }, null, '{mentor} pinned it above the workbench.')] },
     { id: 'demo', when: 'any', need: 'sponsor', from: '{sponsor}', title: 'Demo day invitation', body: '{sponsor} would like the team to show a robot at their office open day.',
       options: [o('Send the whole team', { hours: -12, money: 400, rep: 2 }), o('Send two students', { hours: -4, money: 150 }), o('Decline politely', { rep: -1 })] },
     { id: 'assembly', when: 'any', from: 'School principal', title: 'School assembly', body: 'The principal asks for a robot demonstration at the next school assembly.',
@@ -370,7 +435,7 @@
     { id: 'exams', when: 'season', from: 'Students', title: 'Exam week', body: 'It is exam week and the students are stretched thin.',
       options: [o('Lighten the schedule', { hours: -15, morale: 8 }), o('Keep the schedule', { morale: -8 })] },
     { id: 'grant', when: 'any', from: 'Community foundation', title: 'Grant deadline', body: 'A STEM grant is open, but the application is due right away.',
-      options: [o('Write the application', { hours: -10 }, { p: 0.55, win: { fx: { money: 1000 }, text: 'The grant came through: $1,000.' }, lose: { fx: {}, text: 'The application was not selected.' } }), o('Skip it')] },
+      options: [o('Write the application', { hours: -10 }, { p: 0.55, win: { fx: { money: 1000 }, text: 'The grant came through: {amount}.' }, lose: { fx: {}, text: 'The application was not selected.' } }), o('Skip it')] },
     { id: 'parent', when: 'any', from: 'A team parent', title: 'Offer of support', body: 'A parent wants to support the team and asks what would help most.',
       options: [o('A donation', { money: 300 }), o('Parts for the robot', { parts: { motor: 2, servo: 2, structure: 4 } }), o('Snacks for build meetings', { morale: 8 })] },
     { id: 'library', when: 'any', from: 'Public library', title: 'STEM night', body: 'The library would like the team to run a STEM night for local kids.',
@@ -391,6 +456,75 @@
       options: [o('Take the review', { hours: -4, portfolio: 7 }), o('No time')] },
     { id: 'shirts', when: 'pre', from: 'Students', title: 'Team shirts', body: 'The students want to order team shirts and pins for the season.',
       options: [o('Order them', { money: -200, morale: 6, rep: 1 }), o('Reuse last year\'s', { morale: -2 })] },
+    { id: 'flu', when: 'season', from: 'School nurse', title: 'Flu going round', body: 'Half the school is sniffling and a few students have already gone home sick.',
+      options: [o('Cancel a couple of meetings', { hours: -18, morale: 3 }), o('Mask up and push on', {}, { p: 0.55, win: { fx: {}, text: 'Nobody else caught it.' }, lose: { fx: { hours: -26, morale: -6 }, text: 'It swept through the team anyway.' } })] },
+    { id: 'space', when: 'any', from: 'School facilities', title: 'Workshop needed', body: 'The school needs your workshop for a week for standardised testing.',
+      options: [o('Move into a parent\'s garage', { hours: -6, morale: -2 }), o('Rent a storage unit and keep going', { money: -200 }), o('Push back on the request', {}, { p: 0.5, win: { fx: { rep: 1 }, text: 'The school found another room.' }, lose: { fx: { hours: -14, rep: -1 }, text: 'The school insisted, and the argument cost you goodwill.' } })] },
+    { id: 'trash', when: 'season', from: 'Team captain', title: 'Trash talk online', body: 'A rival team has been mocking your robot on social media.',
+      options: [o('Reply with class', { rep: 1, morale: 2 }), o('Ignore it'), o('Fire back', {}, { p: 0.4, win: { fx: { morale: 8 }, text: 'The reply went over well and the team is fired up.' }, lose: { fx: { rep: -3, morale: -2 }, text: 'It turned into a mess that judges heard about.' } })] },
+    { id: 'match', when: 'any', need: 'sponsor', from: '{sponsor}', title: 'Matching funds', body: '{sponsor} will match whatever the team raises at a fundraiser this month.',
+      options: [o('Run a car wash', { hours: -10 }, { p: 0.7, win: { fx: { money: 700 }, text: 'Sunny day, long queue: {amount} with the match.' }, lose: { fx: { money: 200 }, text: 'It rained. {amount} with the match.' } }), o('Not this time')] },
+    { id: 'beta', when: 'any', from: 'Parts vendor', title: 'Beta test program', body: 'A vendor wants a team to beta test new motors and sensors and write up feedback.',
+      options: [o('Sign up', { hours: -6, parts: { motor: 2, sensor: 2 }, portfolio: 3 }), o('Decline')] },
+    { id: 'tv', when: 'any', from: 'Local TV station', title: 'TV segment', body: 'The evening news wants to film the team for a two-minute segment.',
+      options: [o('Roll out the red carpet', { hours: -6, rep: 3, outreach: 3 }), o('A quick interview', { hours: -2, rep: 1 }), o('Decline')] },
+    { id: 'transfer', when: 'any', need: 'space', from: 'Guidance office', title: 'Transfer student', body: 'A student who competed on a strong team in another state has just transferred in and wants to join.',
+      options: [o('Welcome them aboard', { recruit: 1, morale: 2 }), o('The roster is set')] },
+    { id: 'burnout', when: 'season', need: 'many', from: 'Team captain', title: 'Student burning out', body: '{student} is overwhelmed and thinking about quitting the team.',
+      options: [o('Give them a week off', { hours: -6, morale: 2 }), o('Talk it through', {}, { p: 0.6, win: { fx: { morale: 4 }, text: '{student} is staying and feels better for it.' }, lose: { fx: { loseStudent: true, morale: -3 }, text: '{student} decided to leave the team.' } }), o('Let them go', { loseStudent: true, morale: -2 })] },
+    { id: 'volunteer', when: 'any', need: 'slot', from: 'Local engineer', title: 'A volunteer mentor', body: 'A retired engineer read about the team and offers to mentor for free.',
+      options: [o('Bring them on', { addMentor: true }), o('Not right now')] },
+    { id: 'leak', when: 'any', from: 'Workshop', title: 'Roof leak', body: 'The workshop roof leaked overnight and a shelf of parts is soaked.',
+      options: [o('Dry and salvage everything', { hours: -8 }), o('Replace what got wet', { money: -180 }), o('Write it off', { parts: { structure: -3, hardware: -4 } })] },
+    { id: 'scholar', when: 'any', need: 'senior', from: '{senior}', title: 'Scholarship interview', body: '{senior} has a scholarship interview and asks you for a letter and a robot demo.',
+      options: [o('Write the letter and run the demo', { hours: -3, morale: 4, rep: 1 }), o('Just the letter', { morale: 2 }), o('Too busy', { morale: -3 })] },
+    { id: 'hack', when: 'any', from: 'University club', title: 'Weekend hackathon', body: 'A university robotics club is running a weekend hackathon for high schoolers.',
+      options: [o('Send a team', { hours: -8, train: 4, morale: 3 }), o('Skip it')] },
+    { id: 'volevent', when: 'any', from: 'Event organisers', title: 'Volunteers wanted', body: 'The regional event organisers are short of volunteers.',
+      options: [o('Volunteer as a team', { hours: -8, rep: 2, outreach: 3 }), o('Send a couple of students', { hours: -2, rep: 0.5 }), o('Not this time')] },
+    { id: 'tiles', when: 'pre', from: 'Team 23383', title: 'Used field tiles', body: 'Team 23383 is upgrading and selling their old field tiles and perimeter cheap. They say the tiles have seen a lot of good seasons.',
+      options: [o('Buy them', { money: -250, practice: 6 }), o('Pass')] },
+    { id: 'crowd', when: 'any', from: 'Students', title: 'Crowdfunding idea', body: 'The students want to launch an online crowdfunding campaign.',
+      options: [o('Go for it', { hours: -6 }, { p: 0.5, win: { fx: { money: 900, outreach: 2 }, text: 'The campaign took off: {amount}.' }, lose: { fx: { money: 120 }, text: 'Only friends and family chipped in: {amount}.' } }), o('Not our style')] },
+    { id: 'drop', when: 'season', need: 'robot', from: 'Build lead', title: 'Robot dropped', body: 'The robot slid off a cart and hit the floor hard.',
+      options: [o('Full teardown and repair', { hours: -8 }), o('Order new parts', { money: -90, rel: -1 }), o('Quick patch', { rel: -7 })] },
+    { id: 'clash', when: 'season', from: 'Students', title: 'Schedule clash', body: 'The school play and a big game are on the same week as your build plan.',
+      options: [o('Give everyone the week', { hours: -10, morale: 5 }), o('Hold practice anyway', { morale: -6, practice: 4 })] },
+    { id: 'complaint', when: 'any', from: 'A team parent', title: 'Late nights', body: 'A parent complains that meetings run too late.',
+      options: [o('End meetings earlier', { hours: -8 }), o('Explain the season\'s demands', {}, { p: 0.6, win: { fx: {}, text: 'The parent came round.' }, lose: { fx: { rep: -2, morale: -4 }, text: 'The complaint went to the principal.' } })] },
+    { id: 'board', when: 'any', from: 'School district', title: 'School board presentation', body: 'The district has a STEM fund and invites the team to present at the next board meeting.',
+      options: [o('Prepare a presentation', { hours: -4 }, { p: 0.65, win: { fx: { money: 750, rep: 1 }, text: 'The board approved {amount}.' }, lose: { fx: { rep: 0.5 }, text: 'No money this time, but the board was impressed.' } }), o('Skip it')] },
+    { id: 'intern', when: 'pre', from: 'Local manufacturer', title: 'Summer internships', body: 'A local manufacturer offers summer internships to a few of your students.',
+      options: [o('Send them', { hours: -10, train: 5, rep: 1 }), o('Keep them on the team')] },
+    { id: 'firmware', when: 'season', need: 'robot', from: 'Programming lead', title: 'Firmware update', body: 'A new control hub firmware just dropped. It fixes bugs but could break things.',
+      options: [o('Update now', { hours: -3 }, { p: 0.75, win: { fx: { rel: 3 }, text: 'Smooth update and fewer disconnects.' }, lose: { fx: { rel: -6 }, text: 'The update broke the IMU code.' } }), o('Wait until after the next event')] },
+    { id: 'merch', when: 'any', from: 'Students', title: 'Team merch store', body: 'A student designed stickers and hoodies and wants to sell them.',
+      options: [o('Open the store', { money: -150 }, { p: 0.6, win: { fx: { money: 450, rep: 1 }, text: 'Sold out: {amount} back.' }, lose: { fx: { money: 60 }, text: 'Slow sales. {amount} back and a box of hoodies.' } }), o('Not now')] },
+    { id: 'discord', when: 'season', from: 'The FTC Discord', title: '"Is this even legal?"', body: 'Someone posted a blurry photo of your robot on the FTC Discord asking if it is legal. 63 replies so far. Nobody in the thread has opened the game manual.',
+      options: [o('Post a calm reply with the rule numbers', { hours: -2, rep: 1, outreach: 2 }), o('Reply with a meme', {}, { p: 0.5, win: { fx: { morale: 7, rep: 1 }, text: 'The meme got 200 reactions. The team is now briefly Discord famous.' }, lose: { fx: { rep: -1, morale: 3 }, text: 'A moderator deleted it. The students maintain it was worth it.' } }), o('Close the tab and go build', { morale: 2 })] },
+  ];
+  /* ---- Happenings: things that just happen, with no decision. Picked at random on
+     some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
+  D.HAPPENINGS = [
+    { id: 'frcdonation', when: 'any', title: 'A box from FRC 2147', body: 'An FRC team, 2147, cleared out their storage room and dropped off a box of spare motors, extrusion and hardware they had no use for.', fx: { parts: { motor: 2, structure: 4, hardware: 6 }, morale: 3 } },
+    { id: 'pitneighbours', when: 'season', need: 'robot', title: 'Good pit neighbours', body: 'At the last event your pit neighbours, team 23511, saw {student} hunting for a spare servo and handed one over without being asked. Gracious professionalism in action.', fx: { parts: { servo: 1 }, morale: 5 } },
+    { id: 'viral', when: 'any', title: 'Video goes viral', body: 'A clip of the robot went viral overnight.', fx: { rep: 2, outreach: 4 } },
+    { id: 'donation', when: 'any', title: 'Anonymous donation', body: 'An anonymous donor sent the team a cheque.', fx: { money: 400 } },
+    { id: 'power', when: 'any', title: 'Power outage', body: 'A storm knocked out power at the school for two days.', fx: { hours: -12 } },
+    { id: 'eureka', when: 'any', title: 'A breakthrough', body: '{student} had a breakthrough and is suddenly much better at {skill}.', fx: { skillUp: 8 } },
+    { id: 'sick', when: 'season', title: 'Out sick', body: 'A few students are out sick this week.', fx: { hours: -8, morale: -2 } },
+    { id: 'rush', when: 'season', title: 'Rush shipping', body: 'A parts order went missing and had to be re-sent overnight.', fx: { money: -70 } },
+    { id: 'bonus', when: 'any', need: 'sponsor', title: 'Sponsor bonus', body: '{sponsor} had a great quarter and sent an extra contribution.', fx: { money: 350 } },
+    { id: 'alumni', when: 'any', title: 'Alumni visit', body: 'Former team members visited and spent an evening teaching.', fx: { morale: 5, train: 2 } },
+    { id: 'gremlin', when: 'season', need: 'robot', title: 'Gremlins', body: 'An intermittent wiring fault is causing random brownouts.', fx: { rel: -5 } },
+    { id: 'feature', when: 'any', title: 'Newspaper feature', body: 'The local paper ran a story on the team without even asking.', fx: { rep: 1 } },
+    { id: 'pizza', when: 'any', title: 'Free pizza', body: 'A pizzeria dropped off dinner for a build night.', fx: { morale: 4 } },
+    { id: 'snow', when: 'season', title: 'Snow day', body: 'School is closed for snow.', fx: { hours: -14 } },
+    { id: 'found', when: 'any', title: 'Hidden stash', body: 'Cleaning the workshop turned up a box of forgotten parts.', fx: { parts: { hardware: 4, structure: 2 } } },
+    { id: 'stolen', when: 'any', title: 'Missing tools', body: 'Some tools went missing from the workshop and had to be replaced.', fx: { money: -120 } },
+    { id: 'drama', when: 'any', title: 'Team drama', body: 'A falling-out between two students has the whole team on edge.', fx: { morale: -6 } },
+    { id: 'discordhelp', when: 'any', skill: 'soft', title: 'A Discord legend', body: 'A stranger on the FTC Discord stayed up until 2 a.m. helping {student} fix the autonomous. Nobody knows their real name. {student} is now much better at {skill}.', fx: { skillUp: 7 } },
+    { id: 'insight', when: 'season', need: 'robot', title: 'Practice insight', body: 'The drive team found a faster cycle path while practising.', fx: { practice: 5 } },
   ];
   /* Starting situations. skill is added to every starting student's skills. */
   D.DIFFICULTY = {
@@ -413,5 +547,24 @@
   D.TEAM_B = ['Gears', 'Owls', 'Circuits', 'Mechanics', 'Hawks', 'Robotics', 'Bolts', 'Wolves', 'Sprockets', 'Engineers', 'Foxes', 'Servos', 'Knights', 'Comets', 'Tigers', 'Makers', 'Dragons', 'Pistons', 'Ravens', 'Rockets', 'Otters', 'Vectors', 'Lynx', 'Titans'];
   D.SPONSORS = ['Harbor Machine Works', 'Lakeside Credit Union', 'Pine Street Hardware', 'Northgate Dental', 'Vertex Aerospace', 'Blue Heron Software', 'Summit Fasteners', 'Rotary Club', 'Kestrel Engineering', 'Maple Valley Auto', 'Cascade Power Co-op', 'Brightline Plastics', 'Old Mill Pizza', 'Granite Bank', 'Orchard Family Fund', 'Delta Precision Tooling', 'Foxglove Labs', 'Riverbend Realty'];
   D.MENTOR_AREAS = { mech: 'Mechanical', soft: 'Programming', drive: 'Drive Coach', biz: 'Business & Outreach' };
+  /* ---- Home regions the player can compete in. These profiles are for gameplay
+     balance and are not a description of any real region's rules or teams.
+     format: qual or league. strength: added to rival ratings (field depth).
+     worlds: teams the regional championship sends to Worlds. travel: event fee
+     multiplier. sponsors: multiplier on sponsor offers. ---- */
+  const rg = (id, name, format, strength, worlds, travel, sponsors, desc) => ({ id, name, format, strength, worlds, travel, sponsors, desc });
+  D.HOME_REGIONS = [
+    rg('texas', 'Texas', 'qual', 6, 6, 1.3, 1.15, 'Huge and deep. Plenty of Worlds spots, but long drives between events.'),
+    rg('california', 'California', 'qual', 5, 5, 1.2, 1.3, 'Strong field and tech-industry sponsors, at California prices.'),
+    rg('michigan', 'Michigan', 'league', 4, 5, 0.9, 1.0, 'A league region with a long robotics tradition and short trips.'),
+    rg('newyork', 'New York', 'league', 1, 5, 1.0, 1.2, 'League meets in a busy region with well-off sponsors.'),
+    rg('washington', 'Washington', 'qual', 2, 4, 1.0, 1.1, 'A solid, balanced region. A good place to start.'),
+    rg('ontario', 'Ontario', 'league', 0, 4, 1.1, 0.95, 'League play spread over a big province.'),
+    rg('minnesota', 'Minnesota', 'league', -3, 3, 0.9, 0.95, 'A friendly league with a gentler field and few Worlds spots.'),
+    rg('romania', 'Romania', 'qual', 8, 3, 0.8, 0.8, 'One of the toughest fields anywhere, cheap to compete in, and only three Worlds spots.'),
+    rg('netherlands', 'Netherlands', 'qual', -4, 3, 0.8, 0.95, 'A small, close-knit region. Short trains to every event.'),
+    rg('australia', 'Australia', 'qual', -6, 3, 1.4, 0.9, 'An easier field, but every event is a long way away, Worlds most of all.'),
+  ];
+  D.homeRegion = (id) => D.HOME_REGIONS.find((r) => r.id === id);
   D.REGIONS = ['Texas', 'Ontario', 'Michigan', 'California', 'Romania', 'Netherlands', 'Washington', 'New York', 'Australia', 'Minnesota', 'India', 'Israel', 'Georgia', 'Brazil', 'Colorado', 'Korea'];
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);
