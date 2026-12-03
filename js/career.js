@@ -482,6 +482,7 @@
       st.program.tier = next;
       C.news('The program is now a ' + D.PROGRAM[next].name + '. ' + D.PROGRAM[next].desc);
       C.mail('School principal', 'The program moves up: ' + D.PROGRAM[next].name, D.PROGRAM[next].desc + ' The school will put ' + U.money(D.PROGRAM[next].funding) + ' toward each season, and the team can carry up to ' + D.PROGRAM[next].roster + ' students.');
+      st.inbox[0].date = D.MONTHS[0]; // sent as the new season opens, before the calendar resets
     }
     const fund = C.tierInfo().funding;
     if (fund) { C.earn(fund); C.news('School funding for the season: ' + U.money(fund) + '.'); }

@@ -180,3 +180,23 @@ footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(
 .advice.k-good { border-left-color: var(--good); }
 .advice.k-idea { border-left-color: #3e7bfa; }
 .advice .ai { text-align: center; }
+
+/* Tips: rules text the player can hide */
+p.tip { margin: 8px 0 0; }
+body.notips .tip, body.notips .tipcard { display: none; }
+body.notips .vendcard { grid-column: span 12; }
+nav .tipsw { margin-left: auto; font-size: 13px; }
+
+/* HQ: needs attention */
+.todo { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.todo .row { padding: 5px 0; border-bottom: 1px solid #222a38; flex-wrap: nowrap; }
+.todo .row:last-child { border-bottom: 0; }
+
+/* Inbox: earlier seasons */
+details.older { margin-top: 16px; }
+details.older summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
+
+/* Skills: compact locked skills */
+.node.compact { padding: 8px 12px; }
+.node.compact b { font-weight: 600; }
+.node.compact .tag { margin-left: 6px; }
