@@ -168,7 +168,7 @@
     }).join('') + '</div>').join('');
     return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>Skill development</h2><span class="muted">' + learned + ' of ' + D.SKILLS.length + ' skills learned, ' + levels + ' of ' + maxLevels + ' levels. Give hours to any skill that is open, as many at once as you like, in or out of season.</span></div>' +
       '<div class="right"><b>' + study + ' h</b> on skills this ' + C.turn() + '<div class="muted">' + free + ' h unassigned</div></div></div>' + hoursBar(false) +
-      '<p class="muted" style="margin-top:10px">Each skill has a standard number of hours. The multiplier beside each branch is your efficiency there: how much of that one of your hours gets done. Most skills have three levels: level 2 makes the effect ×1.5 and level 3 doubles it, but each level takes more hours. Skills that unlock a design concept have one level.</p></div>' +
+      '<p class="muted" style="margin-top:10px">Each skill has a standard number of hours. The multiplier beside each branch is your efficiency there: how much of that one of your hours gets done. Most skills have three levels: level 2 makes the effect ×1.5 and level 3 doubles it, but each level takes more hours. Skills that unlock a design concept have one level. When seniors graduate they can take know-how with them: a skill may slip a level, more likely in branches where the seniors were strongest. Mentors in that branch and a strong engineering portfolio protect it.</p></div>' +
       '<div class="card c12"><div class="tree">' + cols + '</div></div></div>';
   }
 
@@ -267,7 +267,7 @@
       const opts = C.msgOptions(m);
       let foot = '';
       if (!m.done) foot = '<div class="choices">' + opts.map((o, i) => { const fx = C.fxText(o.fx), ok = C.canChoose(o);
-        return '<button class="choice" data-a="decide" data-v="' + m.id + ':' + i + '"' + (ok ? '' : ' disabled') + '><b>' + o.label + '</b><span class="muted">' + (ok ? (fx || 'No effect') + (o.risk ? (fx ? ' · ' : '') + Math.round(o.risk.p * 100) + '% chance it works out' : '') : 'Not enough money') + '</span></button>'; }).join('') + '</div>';
+        return '<button class="choice" data-a="decide" data-v="' + m.id + ':' + i + '"' + (ok ? '' : ' disabled') + '><b>' + o.label + '</b><span class="muted">' + (ok ? (o.risk ? (fx ? fx + ' · ' : '') + Math.round(o.risk.p * 100) + '% chance it works out' : fx || 'No effect') : 'Not enough money') + '</span></button>'; }).join('') + '</div>';
       else if (!m.info) foot = '<p class="muted" style="margin:8px 0 0">You chose: <b>' + opts[m.choice].label + '</b>' + (C.fxText(opts[m.choice].fx) ? ' (' + C.fxText(opts[m.choice].fx) + ')' : '') + (m.result ? ' ' + e(m.result) : '') + '</p>';
       return '<div class="card msg ' + (m.done ? '' : 'hl') + '"><div class="row spread"><b>' + e(C.msgText(m, 'title')) + '</b><span class="muted">S' + m.season + ' ' + m.date + '</span></div><div class="muted">From: ' + e(C.msgText(m, 'from')) + '</div><p style="margin:8px 0 0">' + e(C.msgText(m, 'body')) + '</p>' + foot + '</div>';
     }).join('');
@@ -438,6 +438,8 @@
         '<p style="margin-top:12px"><b>Goal:</b> ' + r.goal + ' — ' + (r.met ? '<span class="good">met. Grant of ' + U.money(r.grant) + ', reputation +' + r.rep + '.</span>' : '<span class="bad">missed. Reputation ' + r.rep + '.</span>') + '</p>' +
         '<p>Income ' + U.money(r.income) + ' · Spent ' + U.money(r.spent) + '</p>' +
         '<p>' + (r.graduating.length ? 'Graduating: ' + r.graduating.map(e).join(', ') + '.' : 'Nobody graduates this year.') + '</p>' +
+        (r.graduating.length && r.knowhow && D.SKILLS.some((k) => C.has(k.id)) ? '<p class="muted">Know-how at risk as they leave (chance each learned skill slips a level): ' +
+          Object.keys(D.BRANCHES).map((b) => D.BRANCHES[b] + ' <b class="' + (r.knowhow[b] >= 0.3 ? 'bad' : '') + '">' + Math.round(r.knowhow[b] * 100) + '%</b>').join(' · ') + '. Mentors in a branch and a strong portfolio lower it.</p>' : '') +
         (st.mode === 'single' ? '<div class="gamename">Grade: ' + r.grade + '</div><p class="muted">Single season complete.</p>' + btn('Back to menu', 'endSingle', undefined, { cls: 'primary big' })
           : (st.season === D.CAREER_SEASONS ? '<p class="good">That completes the ' + D.CAREER_SEASONS + '-season career. You can keep playing: later seasons draw from all ten games.</p>' : '') +
             '<p class="muted">A new game means a new robot. Your students, equipment, mentors and design experience carry over.</p>' + btn('Start season ' + (st.season + 1) + ' ▶', 'nextSeason', undefined, { cls: 'primary big' })) + '</div></div>';

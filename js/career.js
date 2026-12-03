@@ -510,7 +510,7 @@
       if (st.week === next.week) { startEvent(next); out = 'event'; }
     }
     if (out === 'month') restock();
-    rollInbox();
+    rollInbox(out === 'event');
     // A month's plan shrinks to a week's at kickoff; never carry more than a project still needs.
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
@@ -531,19 +531,74 @@
   C.pending = () => G.state.inbox.filter((m) => !m.done).length;
   const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k]) || '');
   C.msgText = (m, key) => { const t = D.INBOX.find((x) => x.id === m.t); return fill(t ? t[key] : m[key], m.vars); };
-  C.msgOptions = (m) => (m.info ? [] : D.INBOX.find((x) => x.id === m.t).options);
-  function rollInbox() {
+  /* Each message rolls its own scale, so the same decision costs and pays a bit differently every time. */
+  const SCALED = ['money', 'hours', 'rep', 'morale', 'rel', 'practice', 'portfolio', 'outreach', 'skillUp'];
+  function scaleFx(fx, k) {
+    if (!k || k === 1) return fx;
+    const out = Object.assign({}, fx);
+    SCALED.forEach((key) => {
+      if (typeof out[key] !== 'number') return;
+      const v = out[key] * k;
+      out[key] = key === 'money' ? Math.round(v / 10) * 10 : key === 'rep' ? Math.round(v * 2) / 2 : Math.round(v);
+    });
+    return out;
+  }
+  C.msgOptions = function (m) {
+    if (m.info) return [];
+    const opts = D.INBOX.find((x) => x.id === m.t).options;
+    if (!m.scale) return opts;
+    return opts.map((o) => Object.assign({}, o, { fx: scaleFx(o.fx, m.scale),
+      risk: o.risk && Object.assign({}, o.risk, { win: Object.assign({}, o.risk.win, { fx: scaleFx(o.risk.win.fx, m.scale) }), lose: Object.assign({}, o.risk.lose, { fx: scaleFx(o.risk.lose.fx, m.scale) }) }) }));
+  };
+  /** Whether an inbox message or happening can come up right now. */
+  function eligible(t, pre) {
+    const st = G.state, hasRobot = st.kickoff && Object.values(st.robot.subs).some((s) => s.level > 0);
+    if (!(t.when === 'any' || t.when === (pre ? 'pre' : 'season'))) return false;
+    switch (t.need) {
+      case 'sponsor': return st.sponsors.length > 0;
+      case 'mentor': return st.mentors.length > 0;
+      case 'robot': return hasRobot;
+      case 'senior': return st.students.some((x) => x.grade >= 12);
+      case 'space': return st.students.length < 15;
+      case 'many': return st.students.length > 6;
+      case 'slot': return st.mentors.length < C.mentorSlots();
+      default: return true;
+    }
+  }
+  function pickVars() {
+    const st = G.state, dt = st.driveTeam;
+    const offDrive = st.students.filter((x) => !C.ROLES.some((r) => dt[r] === x.id));
+    const seniors = st.students.filter((x) => x.grade >= 12);
+    return { sponsor: st.sponsors.length ? U.pick(st.sponsors).name : '', mentor: st.mentors.length ? U.pick(st.mentors).name : '',
+      student: (offDrive.length ? U.pick(offDrive) : U.pick(st.students) || {}).name || '', senior: seniors.length ? U.pick(seniors).name : '',
+      skill: U.pick(SKILLS) };
+  }
+  const SKILL_WORDS = { mech: 'mechanical work', soft: 'programming', drive: 'driving', biz: 'business and outreach' };
+  function rollInbox(quiet) {
     const st = G.state, pre = C.inPre();
-    if (G.rand() > (pre ? 0.8 : 0.45)) return;
-    const hasRobot = st.kickoff && Object.values(st.robot.subs).some((s) => s.level > 0);
-    const ok = D.INBOX.filter((t) => !st.recent.includes(t.id) && (t.when === 'any' || t.when === (pre ? 'pre' : 'season')) &&
-      (!t.need || (t.need === 'sponsor' && st.sponsors.length) || (t.need === 'mentor' && st.mentors.length) || (t.need === 'robot' && hasRobot)));
+    // One or, now and then, two decisions land on the desk.
+    const count = G.rand() < (pre ? 0.85 : 0.55) ? (G.rand() < 0.22 ? 2 : 1) : 0;
+    for (let n = 0; n < count; n++) {
+      const ok = D.INBOX.filter((t) => !st.recent.includes(t.id) && eligible(t, pre));
+      if (!ok.length) break;
+      const t = U.pick(ok);
+      st.inbox.unshift({ id: 'd' + st.season + '_' + Math.floor(G.rand() * 1e9), t: t.id, vars: pickVars(), scale: Math.round((0.7 + G.rand() * 0.65) * 100) / 100, done: false, date: C.dateLabel(), season: st.season });
+      st.recent.push(t.id);
+      if (st.recent.length > 14) st.recent.shift();
+    }
+    // Things that just happen, good and bad.
+    if (quiet || G.rand() > (pre ? 0.3 : 0.28)) return;
+    st.recentHap = st.recentHap || [];
+    const ok = D.HAPPENINGS.filter((h) => !st.recentHap.includes(h.id) && eligible(h, pre));
     if (!ok.length) return;
-    const t = U.pick(ok);
-    const vars = { sponsor: st.sponsors.length ? U.pick(st.sponsors).name : '', mentor: st.mentors.length ? U.pick(st.mentors).name : '' };
-    st.inbox.unshift({ id: 'd' + st.season + '_' + Math.floor(G.rand() * 1e9), t: t.id, vars, done: false, date: C.dateLabel(), season: st.season });
-    st.recent.push(t.id);
-    if (st.recent.length > 9) st.recent.shift();
+    const h = U.pick(ok), vars = pickVars(), fx = scaleFx(h.fx, 0.7 + G.rand() * 0.65);
+    vars.skillName = SKILL_WORDS[vars.skill];
+    applyFx(fx, vars);
+    const body = fill(h.body.replace('{skill}', '{skillName}'), vars), what = C.fxText(fx);
+    C.mail('Around the team', h.title, body + (what ? ' (' + what + ')' : ''));
+    C.news(h.title + ': ' + body.charAt(0).toLowerCase() + body.slice(1) + (what ? ' ' + what + '.' : ''));
+    st.recentHap.push(h.id);
+    if (st.recentHap.length > 6) st.recentHap.shift();
   }
   /** Plain-language summary of what an option does. */
   C.fxText = function (fx) {
@@ -552,7 +607,11 @@
     if (fx.money) out.push((fx.money > 0 ? '+' : '−') + U.money(Math.abs(fx.money)));
     [['rep', 'reputation'], ['morale', 'morale'], ['rel', 'reliability'], ['practice', 'practice'], ['portfolio', 'portfolio'], ['outreach', 'outreach']].forEach((x) => { if (fx[x[0]]) out.push(sign(fx[x[0]]) + ' ' + x[1]); });
     if (fx.train) out.push('students learn');
-    if (fx.parts) out.push(Object.keys(fx.parts).map((id) => '+' + fx.parts[id] + ' ' + D.part(id).name).join(', '));
+    if (fx.skillUp) out.push('+' + fx.skillUp + ' skill for one student');
+    if (fx.recruit) out.push('+' + fx.recruit + ' experienced student');
+    if (fx.loseStudent) out.push('a student leaves');
+    if (fx.addMentor) out.push('a free mentor joins');
+    if (fx.parts) out.push(Object.keys(fx.parts).map((id) => (fx.parts[id] > 0 ? '+' : '−') + Math.abs(fx.parts[id]) + ' ' + D.part(id).name).join(', '));
     return out.join(' · ');
   };
   function applyFx(fx, vars) {
@@ -566,7 +625,18 @@
     if (fx.portfolio) st.awards.portfolio = Math.min(100, st.awards.portfolio + fx.portfolio);
     if (fx.outreach) st.awards.outreach = Math.min(100, st.awards.outreach + fx.outreach);
     for (let i = 0; i < (fx.train || 0); i++) grow(null, 1);
-    if (fx.parts) Object.keys(fx.parts).forEach((id) => { st.inventory[id] = (st.inventory[id] || 0) + fx.parts[id]; });
+    if (fx.parts) Object.keys(fx.parts).forEach((id) => { st.inventory[id] = Math.max(0, (st.inventory[id] || 0) + fx.parts[id]); });
+    if (fx.skillUp) { const s = st.students.find((x) => x.name === vars.student) || U.pick(st.students), k = vars.skill || U.pick(SKILLS); if (s) s[k] = Math.min(100, s[k] + fx.skillUp); }
+    for (let i = 0; i < (fx.recruit || 0) && st.students.length < 15; i++) st.students.push(student(U.pick([10, 11]), 35, 62));
+    if (fx.loseStudent) {
+      const i = st.students.findIndex((x) => x.name === vars.student);
+      if (i >= 0) { const id = st.students[i].id; st.students.splice(i, 1); C.ROLES.forEach((r) => { if (st.driveTeam[r] === id) st.driveTeam[r] = null; }); C.autoDriveTeam(); }
+    }
+    if (fx.addMentor && st.mentors.length < C.mentorSlots()) {
+      const skill = U.rint(2, 4), area = U.pick(Object.keys(D.MENTOR_AREAS)), name = personName();
+      st.mentors.push({ name, area, skill, minRep: 0, cost: 0 });
+      C.news(name + ' joins as a volunteer ' + D.MENTOR_AREAS[area] + ' mentor, at no cost.');
+    }
     if (fx.loseMentor) { const i = st.mentors.findIndex((m) => m.name === vars.mentor); if (i >= 0) C.dismiss(i); }
   }
   C.canChoose = (opt) => !(opt.fx.money < 0 && G.state.team.money < -opt.fx.money);
@@ -751,12 +821,42 @@
     return true;
   };
 
+  /* ---------- Know-how leaving with graduating seniors ---------- */
+  /** Per branch: the chance each learned skill there slips a level when this year's seniors graduate.
+      It grows with the seniors' share of the team's skill in that branch; mentors in the branch
+      and a well-kept engineering portfolio (the team's documentation) hold on to more of it. */
+  C.knowhowRisk = function () {
+    const st = G.state, seniors = st.students.filter((x) => x.grade >= 12), out = {};
+    SKILLS.forEach((b) => {
+      const total = st.students.reduce((a, x) => a + x[b], 0), gone = seniors.reduce((a, x) => a + x[b], 0);
+      const share = total ? gone / total : 0;
+      const mentor = Math.min(0.5, st.mentors.filter((m) => m.area === b).reduce((a, m) => a + 0.1 * m.skill, 0));
+      const docs = 1 - Math.min(100, st.awards.portfolio) / 200;
+      out[b] = Math.round(U.clamp(share * 1.1 * (1 - mentor) * docs, 0, 0.75) * 100) / 100;
+    });
+    return out;
+  };
+  function loseKnowhow(risk) {
+    const t = C.tree(), lost = [];
+    D.SKILLS.forEach((k) => {
+      const lv = C.lvl(k.id);
+      if (!lv || G.rand() >= (risk[k.branch] || 0)) return;
+      // A skill another learned skill builds on keeps its first level.
+      if (lv === 1 && D.SKILLS.some((c) => c.req === k.id && C.has(c.id))) return;
+      t.done[k.id] = lv - 1;
+      // Some of it sticks: relearning the lost level starts half done.
+      t.progress[k.id] = Math.round(k.hours * D.SKILL_LEVEL_COST[lv - 1] * 0.5);
+      lost.push(lv === 1 ? k.name + ' (forgotten)' : k.name + ' (level ' + lv + ' → ' + (lv - 1) + ')');
+    });
+    return lost;
+  }
+
   /* ---------- Season review & rollover ---------- */
   C.makeReview = function () {
     const st = G.state, goal = D.GOALS[st.goal];
     const met = !!st.flags[goal.id] || (st.goal === 0 && st.flags.qualRegional);
     st.review = { goal: goal.text, met, grant: met ? goal.grant : 0, rep: met ? 6 : -3,
-      graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name),
+      graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name), knowhow: C.knowhowRisk(),
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
       income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
       grade: st.flags.wonWorlds && st.flags.inspireWorlds ? 'S+' : st.flags.wonWorlds || st.flags.inspireWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
@@ -769,6 +869,7 @@
     if (r.grant) C.earn(r.grant);
     C.rep(r.rep);
     st.ledger = { income: 0, spent: 0 };
+    const forgotten = r.graduating.length ? loseKnowhow(r.knowhow || C.knowhowRisk()) : [];
     st.students = st.students.filter((s) => s.grade < 12);
     st.students.forEach((s) => { s.grade++; });
     const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) + (r.inspire ? 3 : 0), 2, Math.max(2, 15 - st.students.length));
@@ -800,6 +901,10 @@
     st.robot = freshRobot();
     G.World.newSeason(st.world);
     setupSeason(st);
+    if (forgotten.length) {
+      C.news('The seniors took some know-how with them: ' + forgotten.join(', ') + '.');
+      C.mail('Team captain', 'Know-how lost at graduation', 'With last year\'s seniors gone, the team has slipped in: ' + forgotten.join(', ') + '. Relearning a lost level starts half done. Mentors and a strong engineering portfolio help keep know-how through graduation.');
+    } else if (r.graduating.length && D.SKILLS.some((k) => C.has(k.id))) C.news('The seniors graduated, but the team held on to all of its know-how.');
     if (salvaged.length) C.news('Stripped last year\'s robot for parts: ' + salvaged.join(', ') + '.');
     if (mentorBill) C.news('Mentor expenses for the new season: ' + U.money(mentorBill) + '.');
     C.news('Season ' + st.season + ' begins. ' + recruits + ' new students join' + (r.graduating.length ? ', ' + r.graduating.length + ' graduated' : '') +
