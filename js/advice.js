@@ -85,7 +85,7 @@
     const base = C.playerPerf();
     const key = JSON.stringify([st.game, st.week, base, st.plan, D.SUBS.map((s) => { const r = st.robot.subs[s.id]; return [r.concept, r.level, r.active, Math.floor(r.progress), st.alloc[s.id] || 0]; }), st.inventory, st.team.money, ev && ev.week,
       // Anything that changes how fast work goes or how many hours are free.
-      C.hours(), C.used(), D.SUBS.map((s) => C.eff(s.id)), C.eff('test'), C.eff('practice'), st.practice, st.robot.rel]);
+      C.hours(), C.used(), D.SUBS.map((s) => C.eff(s.id)), C.eff('test'), C.eff('practice'), st.practice, st.robot.rel, st.robot.wear]);
     if (cache.key === key) return cache.value;
 
     const other = rival(fieldRating(ev), ev ? ev.week : st.week);
@@ -106,6 +106,15 @@
     if (Object.values(st.robot.subs).some((x) => x.level > 0) && relUp > st.robot.rel + 0.5) {
       const gain = score(game, Object.assign({}, base, { rel: Math.round(Math.min(99, relUp)) }), other) - now;
       opts.push({ act: 'test', name: 'Test & Tune', gain, hrs: 15, per: gain / 15 });
+    }
+    if (C.avgWear() >= 5 && !C.locked('maintain')) {
+      // Maintenance: try 15 hours of repair on a copy of the wear and see what the robot gains.
+      const map = C.wearMap(), save = Object.assign({}, map);
+      let pts = 15 * C.eff('maintain') * C.RATE.maintain;
+      while (pts > 0.5) { const id = Object.keys(map).sort((a, b) => map[b] - map[a])[0]; if (!id || map[id] < 0.5) break; const t = Math.min(pts, map[id]); map[id] -= t; pts -= t; }
+      const gain = score(game, C.playerPerf(), other) - now;
+      Object.keys(map).forEach((k) => { map[k] = save[k]; });
+      opts.push({ act: 'maintain', name: 'Maintenance', gain, hrs: 15, per: gain / 15 });
     }
     if (st.robot.subs.drive.level > 0 && st.practice < 100) {
       const save = st.practice;
@@ -172,6 +181,11 @@
           (better ? 'Switching to ' + C.conceptName(s.id, better) + ' could get there, but halves the level, so do it right after an event.' : 'A better concept needs a skill from the Skills page first.') });
       } else if (t.req - v <= c.per * 2) items.push({ kind: 'idea', text: PERF_LABEL(s.id) + ' is ' + v + ', ' + (t.req - v) + ' short of ' + t.what + ', which would be worth about ' + pts(gain) + ' a match.', sub: s.id });
     });
+    if (ev && weeks != null && weeks <= 2) {
+      const ins = C.inspectionRisk(ev.week);
+      if (ins.p >= 0.12) items.push({ kind: 'warn', text: 'Inspection risk at the ' + ev.name + ' is ' + C.riskWord(ins.p).toLowerCase() + ' (' + Math.round(ins.p * 100) + '%): ' + ins.reasons.join(', ') + '. A robot that fails sits out its first qualification match' + (ins.reasons.length >= 2 ? 'es' : '') + '. Finishing upgrades earlier and keeping it maintained helps.' });
+    }
+    if (C.avgWear() >= 40 && !best.some((o) => o.act === 'maintain')) items.push({ kind: 'warn', text: 'The robot is ' + C.avgWear() + '% worn, costing ' + C.wearRelLoss() + ' reliability at events' + (D.SUBS.some((s) => C.wearStatLoss(s.id)) ? ' and some performance' : '') + '. Put some hours into Maintenance.', act: 'maintain' });
     if (st.robot.rel < 70 && !best.some((o) => o.act === 'test')) items.push({ kind: 'warn', text: 'Reliability is ' + Math.round(st.robot.rel) + '. Expect breakdowns at the event: put some hours into Test & Tune.', act: 'test' });
     if (weeks != null && weeks <= 1) items.push({ kind: 'idea', text: 'The ' + ev.name + ' is ' + (weeks <= 0 ? 'this week' : 'next week') + '. Every finished upgrade costs some reliability, so close out with Test & Tune and driver practice.' });
     if (st.team.money < 150 && D.SUBS.some((s) => C.canUpgrade(s.id) === 'Not enough money')) items.push({ kind: 'warn', text: 'There\'s no money for parts. A few hours of fundraising would unblock the next upgrade.', act: 'fundraise' });

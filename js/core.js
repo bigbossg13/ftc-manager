@@ -1,7 +1,7 @@
 /* FTC Manager — core: namespace, RNG, helpers, save system */
 (function (root) {
   'use strict';
-  const G = (root.FTC = { VERSION: '0.23.0' });
+  const G = (root.FTC = { VERSION: '0.24.0' });
   const SAVE_KEY = 'ftc-manager-save-v4';
 
   /** Small seeded PRNG (mulberry32). Returns a function producing floats in [0,1). */
@@ -61,6 +61,22 @@
       G.state = st;
       return true;
     } catch (e) { return false; }
+  };
+  /** The career as a file: the save wrapped with a marker so a stray JSON file is not mistaken for one. */
+  G.exportSave = function () {
+    if (!G.state) return null;
+    return JSON.stringify({ game: 'ftc-manager', version: G.VERSION, saved: new Date().toISOString(), state: G.state });
+  };
+  /** Load a career from an exported file's text. Returns '' on success, otherwise why it failed. */
+  G.importSave = function (text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return 'That file is not an FTC Manager save.'; }
+    const st = data && data.game === 'ftc-manager' ? data.state : data;
+    if (!st || typeof st !== 'object' || !st.team || !st.robot) return 'That file is not an FTC Manager save.';
+    if (st.v !== 4) return 'That save is from an older version of the game and cannot be loaded.';
+    G.state = st;
+    G.save();
+    return '';
   };
   G.hasSave = function () { const s = store(); try { return !!(s && s.getItem(SAVE_KEY)); } catch (e) { return false; } };
   G.wipe = function () { const s = store(); if (s) s.removeItem(SAVE_KEY); };

@@ -20,6 +20,7 @@ function botWeek() {
   if (!st.fieldKit && st.team.money > 1800) C.buyKit(st.team.money > 4000 ? 'full' : 'half');
   st.alloc = {};
   (st.offseason || []).forEach((o) => { if (st.team.money > 1500) C.enterOffseason(o.id); });
+  if (!st.bteam && st.team.money > 3000 && C.startBTeam()) bump('b team');
   if ((st.fll || []).length < 2 && st.team.money > 2500 && C.startFll()) bump('fll team');
   if (C.inPre()) D.SUMMER.forEach((P) => { if (st.team.money > 1200 + P.cost && C.startSummer(P.id)) bump('summer: ' + P.id); });
   if (C.inPre()) { if (C.startOffBot()) bump('offbot stage'); if (C.offBot().active) C.setAlloc('offbot', 30); C.startUpgrade('drive'); C.setAlloc('drive', 30); }
@@ -29,6 +30,7 @@ function botWeek() {
   D.SUBS.slice().sort((a, b) => st.robot.subs[a.id].level - st.robot.subs[b.id].level).forEach((s) => C.startUpgrade(s.id));
   const active = D.SUBS.filter((s) => st.robot.subs[s.id].active).map((s) => s.id);
   C.setAlloc('test', st.robot.rel < 75 ? 12 : 6);
+  if (C.avgWear() > 25) C.setAlloc('maintain', C.avgWear() > 50 ? 12 : 6);
   { const k = D.SKILLS.find((x) => !C.skillLocked(x.id)); if (k) C.setAlloc(C.skillKey(k.id), 4); }
   C.setAlloc('practice', 6);
   C.setAlloc('portfolio', 6);
@@ -44,6 +46,7 @@ function playEvent() {
     const r = G.Event.advance(ev);
     if (r.need === 'done') break;
     if (r.need === 'pick') { ev.playerPick = G.Event.recommend(ev, r.options)[0].id; continue; }
+    if (r.need === 'invite') { ev.inviteAnswer = G.rand() < 0.8; bump('invite ' + (ev.inviteAnswer ? 'accepted' : 'declined')); continue; }
     const res = G.Match.run(G.Event.build(ev, r.match, G.state.plan));
     scores.push(res.r, res.b);
     G.Event.complete(ev, r.match, res);

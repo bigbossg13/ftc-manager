@@ -32,6 +32,7 @@
     return '<div class="menu"><div class="logo">FTC <span>MANAGER</span></div>' +
       '<p class="muted">Run a robotics team from the garage to the World Championship. You don\'t drive the robot. You build the program behind it.</p>' +
       (G.hasSave() ? '<div class="card" style="margin:14px 0"><div class="row spread"><b>Saved career found</b>' + btn('Continue', 'continue', undefined, { cls: 'primary' }) + '</div></div>' : '') +
+      '<div class="row" style="margin:0 0 14px"><span class="muted">Have a save file?</span>' + btn('Load from file', 'importSave', undefined, { cls: 'small' }) + '</div>' +
       '<div class="card"><h2>New career</h2>' +
       '<div class="field"><label for="tn">Team name</label><input id="tn" type="text" maxlength="28" value="' + e(UI.name) + '"></div>' +
       '<div class="field"><label for="tnum">Team number</label><input id="tnum" type="number" min="1" max="99999" value="' + e(UI.num) + '"></div>' +
@@ -89,7 +90,7 @@
     else if (next) {
       const wk = next.week - st.week, free = C.hours() - C.used(), mo = D.MONTHS.length - st.month, pend = C.pending();
       up = '<h2>' + (st.kickoff ? 'Next: ' + next.name : (st.month < 2 ? 'Offseason' : 'Preseason') + ' · ' + C.dateLabel()) + '</h2>' +
-        '<p>' + (st.kickoff ? next.name + ' in <b>' + wk + '</b> week' + (wk === 1 ? '' : 's') + ' (entry ' + U.money(C.eventFee(next)) + ').'
+        '<p>' + (st.kickoff ? next.name + ' in <b>' + wk + '</b> week' + (wk === 1 ? '' : 's') + ' (entry ' + U.money(C.eventFee(next)) + ').' + (wk <= 2 ? ' Inspection risk: <b class="' + { High: 'bad', Medium: 'warn', Low: 'good' }[C.riskWord(C.inspectionRisk(next.week).p)] + '">' + C.riskWord(C.inspectionRisk(next.week).p) + '</b>.' : '')
           : 'Kickoff in <b>' + mo + '</b> month' + (mo === 1 ? '' : 's') + '. Each offseason turn is one month; once the game is revealed you plan week by week. Hours on projects and skills carry over from turn to turn until they finish; one-off jobs such as testing, practice and fundraising start each turn at zero.') + '</p>' +
         (pend ? '<p class="warn">' + pend + ' decision' + (pend === 1 ? ' is' : 's are') + ' waiting in your inbox. ' + btn('Open inbox', 'tab', 'inbox', { cls: 'small' }) + '</p>' : '') +
         '<p>Team hours assigned this ' + C.turn() + ': <b>' + C.used() + ' / ' + C.hours() + ' h</b>' + (free ? ' <span class="warn">(' + free + ' h idle)</span>' : '') + '</p>' + hoursBar(false) +
@@ -110,7 +111,7 @@
       '<input class="hrs" type="number" min="0" step="1" inputmode="numeric" aria-label="Hours" data-c="hours" data-v="' + id + '" value="' + n + '"><span class="muted">h</span>' +
       btn('+', 'alloc', id + ':5', { off: C.used() >= C.hours(), title: 'Add 5 hours' }) + '</span>';
   }
-  const ACT_COLORS = { research: '#ffffff', summer: '#e0a458', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
+  const ACT_COLORS = { maintain: '#6c8ebf', research: '#ffffff', summer: '#e0a458', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
   const actName = (id) => (id === 'research' ? 'Skill Development' : id === 'summer' ? 'Summer projects' : id === 'offbot' ? 'Offseason robot' : (D.sub(id) || D.ACTS.find((a) => a.id === id)).name);
   /** The week's team hours as one stacked bar, a segment per job. */
   function hoursBar(legend) {
@@ -177,6 +178,10 @@
     const m = C.missing(subId), extra = out.reduce((a, id) => a + (m[id] - C.stock(id)) * (C.altPrice(id) - C.partPrice(id)), 0);
     return '<div class="warn">Sold out at the shop: ' + out.map((id) => D.part(id).name).join(', ') + '. Starting now buys it from ' + D.ALT_VENDOR.name + ' (+' + U.money(extra) + '), or wait a week for the shelves to refill.</div>';
   }
+  function wearTag(id) {
+    const w = C.wear(id), loss = C.wearStatLoss(id);
+    return '<div class="' + (w >= D.WEAR.statFrom ? 'warn' : 'muted') + '" title="Matches and driving wear the robot out. Maintenance fixes it.">Wear ' + w + '%' + (loss ? ' · −' + loss + ' ' + D.sub(id).stat : '') + '</div>';
+  }
   function build() {
     const st = G.state;
     const effRow = [['mech', 'Mechanical', 'drive'], ['soft', 'Software', 'software'], ['drive', 'Driving', 'practice'], ['biz', 'Business', 'outreach']].map((x) => '<span class="tag">' + x[1] + ' ×' + C.eff(x[2]).toFixed(2) + '</span>').join(' ');
@@ -195,11 +200,11 @@
       }
       return '<tr><td><b><i class="dot" style="background:' + ACT_COLORS[s.id] + '"></i>' + s.name + '</b><div class="muted">' + s.stat + ' ' + C.stat(s.id) + '</div></td>' +
         '<td><select data-c="concept" data-v="' + s.id + '">' + s.concepts.map((x) => { const lock = C.conceptLocked(x.id); return '<option value="' + x.id + '"' + (x.id === c.id ? ' selected' : '') + (lock ? ' disabled' : '') + '>' + C.conceptName(s.id, x) + (lock ? ' (needs ' + lock + ')' : ' (max ' + (x.base + x.per * x.max) + ')') + '</option>'; }).join('') + '</select><div class="muted">' + c.desc + '</div></td>' +
-        '<td>' + pips(r.level, c.max) + '<div class="muted">Level ' + r.level + ' / ' + c.max + '</div></td><td style="min-width:170px">' + proj + '</td><td class="right">' + stepper(s.id) + '</td></tr>';
+        '<td>' + pips(r.level, c.max) + '<div class="muted">Level ' + r.level + ' / ' + c.max + '</div>' + (r.level ? wearTag(s.id) : '') + '</td><td style="min-width:170px">' + proj + '</td><td class="right">' + stepper(s.id) + '</td></tr>';
     }).join('');
     const acts = D.ACTS.map((a) => {
       const per = C.eff(a.id) * 10;
-      const fx = a.id === 'training' ? 'about 3 skill gains' : a.id === 'fundraise' ? 'half rate beyond ' + C.fundCap() + ' h; +' + U.money(C.fundPerHour() * 10) : '+' + (per * C.RATE[a.id]).toFixed(1) + ' ' + { test: 'reliability', practice: 'practice', portfolio: 'portfolio', outreach: 'outreach' }[a.id];
+      const fx = a.id === 'training' ? 'about 3 skill gains' : a.id === 'maintain' ? '−' + Math.round(per * C.RATE.maintain / Math.max(1, D.SUBS.filter((x) => G.state.robot.subs[x.id].level > 0).length)) + '% average wear' : a.id === 'fundraise' ? 'half rate beyond ' + C.fundCap() + ' h; +' + U.money(C.fundPerHour() * 10) : '+' + (per * C.RATE[a.id]).toFixed(1) + ' ' + { test: 'reliability', practice: 'practice', portfolio: 'portfolio', outreach: 'outreach' }[a.id];
       return '<tr><td><b><i class="dot" style="background:' + ACT_COLORS[a.id] + '"></i>' + a.name + '</b><div class="muted">' + a.desc + '</div></td><td class="muted">' + fx + ' per 10 h' + '</td><td class="right">' + stepper(a.id) + '</td></tr>';
     }).join('');
     const studyRow = '<tr><td><b><i class="dot" style="background:' + ACT_COLORS.research + '"></i>Skill Development</b><div class="muted">Study toward the team skill tree.</div></td><td class="muted">' + C.studyHours() + ' h assigned</td><td class="right">' + btn('Open Skills', 'tab', 'skills', { cls: 'small' }) + '</td></tr>';
@@ -210,8 +215,8 @@
       '<div class="card c12"><h3>Robot' + (st.kickoff ? ' · ' + D.game(st.game).name : '') + '</h3><div class="scroll"><table><tr><th>Subsystem</th><th>Design concept</th><th>Level</th><th>Project</th><th class="right">Hours this ' + C.turn() + '</th></tr>' + subs + '</table></div>' +
       '<p class="muted" style="margin-top:8px">The drivetrain can be started in the offseason, before the game is known; everything else waits for kickoff. Advanced concepts need a skill from the Skills page first. Changing a concept halves that subsystem\'s level. Experience with a concept carries into future seasons and makes it quicker to build.</p></div>' +
       '<div class="card c8"><h3>Other work</h3><div class="scroll"><table>' + acts + studyRow + '</table></div></div>' +
-      '<div class="card c4"><h3>Readiness</h3>' + stat('Reliability', st.robot.rel, relCls(st.robot.rel)) + stat('Practice', st.practice, 'b') + stat('Portfolio', st.awards.portfolio, 'g') + stat('Outreach', st.awards.outreach, 'g') +
-      '<p class="muted" style="margin-top:8px">Unreliable robots jam, brown out or drop off the field entirely. Judges read the portfolio and outreach record for awards.</p></div></div>';
+      '<div class="card c4"><h3>Readiness</h3>' + stat('Reliability', st.robot.rel, relCls(st.robot.rel)) + stat('Wear', C.avgWear(), C.avgWear() >= 50 ? 'r' : C.avgWear() >= 25 ? 'w' : 'g') + stat('Practice', st.practice, 'b') + stat('Portfolio', st.awards.portfolio, 'g') + stat('Outreach', st.awards.outreach, 'g') +
+      '<p class="muted" style="margin-top:8px">' + (C.wearRelLoss() ? 'Wear is costing ' + C.wearRelLoss() + ' reliability at events. ' : '') + 'Every match and hour of driving wears the robot; Maintenance rebuilds it and an upgrade replaces half the wear on that subsystem. Unreliable robots jam, brown out or drop off the field entirely. Judges read the portfolio and outreach record for awards.</p></div></div>';
   }
 
   /* ---------- Skills ---------- */
@@ -235,6 +240,27 @@
       '<div class="card c12"><div class="tree">' + cols + '</div></div></div>';
   }
 
+  /* ---------- Program growth and B team (Team page) ---------- */
+  function programCard() {
+    const st = G.state, t = C.tier(), P = C.tierInfo(), next = D.PROGRAM[t + 1], needs = next ? C.tierNeeds(t + 1) : [];
+    const ladder = D.PROGRAM.map((x, i) => '<span class="tag ' + (i === t ? 'a' : '') + '"' + (i > t ? ' style="opacity:.55"' : '') + '>' + x.name + '</span>').join(' → ');
+    const b = st.bteam, why = C.bteamLocked();
+    const last = b && b.history.length ? b.history[b.history.length - 1] : null;
+    const bt = b ? '<table><tr><td><b>' + b.number + ' ' + e(b.name) + '</b><div class="muted">Since season ' + b.since + ' · strength ' + C.bteamRating() + (last ? ' · last qualifier: rank ' + last.rank + ', ' + last.result.toLowerCase() : ' · plays the Autumn Qualifier') + '</div></td><td class="right">' + btn('Fold', 'closeBteam', '', { cls: 'small' }) + '</td></tr></table>'
+      : '<div class="row spread"><span class="muted">No B team.</span>' + btn('Start a B team · ' + U.money(D.BTEAM.start), 'bteam', '', { off: !!why, title: why, cls: why ? 'small' : 'small primary' }) + '</div>' + (why && why !== 'Not enough money' ? '<p class="muted">' + why + '.</p>' : '');
+    return '<div class="card c6"><h3>Program</h3><p>' + ladder + '</p><p><b>' + P.name + '.</b> ' + P.desc + '</p>' +
+      '<table><tr><td>School funding</td><td class="right num">' + (P.funding ? U.money(P.funding) + ' a season' : 'none') + '</td></tr><tr><td>Roster limit</td><td class="right num">' + P.roster + ' students</td></tr></table>' +
+      (next ? '<p class="muted" style="margin-top:8px">Next: <b>' + next.name + '</b> (' + U.money(next.funding) + ' a season, ' + next.roster + ' students). ' + (needs.length ? 'Still needs ' + needs.join(', ') + '.' : 'Ready: it moves up at the end of this season.') + '</p>' : '<p class="muted" style="margin-top:8px">The program is at the top tier.</p>') +
+      '<h3 style="margin-top:14px">B team</h3>' + bt +
+      '<p class="muted" style="margin-top:8px">A second FTC team for newer students. It costs ' + U.money(D.BTEAM.start) + ' to start and ' + U.money(D.BTEAM.renew) + ' a season, and your students coach it (' + D.BTEAM.hoursWeek + ' h a week, ' + D.BTEAM.hoursMonth + ' a month in the offseason). It plays the Autumn Qualifier on its own, and each season it sends up to ' + D.BTEAM.promote + ' trained students to the main team.</p></div>';
+  }
+  /* ---------- Alumni network (Team page) ---------- */
+  function alumniCard() {
+    const al = C.alumni(), recent = al.slice().reverse().slice(0, 10), SK = { mech: 'Mechanical', soft: 'Software', drive: 'Driving', biz: 'Business' };
+    const rows = recent.map((a) => '<tr><td><b>' + e(a.name) + '</b><div class="muted">Class of ' + a.year + ' · ' + SK[a.best] + (a.drove ? ' · drive team' : '') + '</div></td><td class="right muted">' + C.alumStatus(a) + '</td></tr>').join('');
+    return '<div class="card c6"><h3>Alumni network (' + al.length + ')</h3>' + (rows ? '<table>' + rows + '</table>' + (al.length > 10 ? '<p class="muted">and ' + (al.length - 10) + ' more.</p>' : '') : '<p class="muted">Your first seniors join the alumni network when they graduate.</p>') +
+      '<p class="muted" style="margin-top:8px">Graduates stay part of the program\'s story. A few years out they may come back to mentor at a discount, volunteer as judges, start companies that sponsor you, run fund drives, or coach rival teams.</p></div>';
+  }
   /* ---------- FLL feeder teams (Team page) ---------- */
   function fllCard() {
     const st = G.state, fll = st.fll || [], why = C.fllLocked();
@@ -264,13 +290,13 @@
       '<p class="muted" style="margin-top:8px">The drive team is a driver, operator, drive coach and human player. The drive coach can be an adult mentor instead of a student (use "Make drive coach" under Mentors): a Drive Coach mentor is the best choice, and the student it frees joins the event crew.' + (C.coachMentor() ? ' <b>Drive coach: ' + e(C.coachMentor().name) + ' (mentor, rating ' + C.mentorCoachSkill(C.coachMentor()) + ').</b>' : '') + ' The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits.</p></div>' +
       '<div class="card c6"><h3>Mentors (' + st.mentors.length + ' / ' + C.mentorSlots() + ')</h3>' + (mentors ? '<table>' + mentors + '</table>' : '<p class="muted">No mentors yet. Volunteers speed up work in their area.</p>') + '<p class="muted" style="margin-top:8px">Mentors volunteer their time, but the team covers their travel, training and screening each season, billed when they join and again every offseason. Nominate one for the Compass Award, judged at tournaments on their skill and your outreach record.</p></div>' +
       '<div class="card c6"><div class="row spread"><h3>Mentors available</h3><span class="tag">Next market: ' + C.nextMentorMarket() + '</span></div>' + (pool ? '<table>' + pool + '</table>' : '<p class="muted">Nobody else is available until the next market.</p>') +
-      '<p class="muted" style="margin-top:8px">The mentor market opens twice a year: in May, as the season starts, and at kickoff in September. Anyone you have not brought on by then moves on and a new group volunteers.</p></div>' + fllCard() + '</div>';
+      '<p class="muted" style="margin-top:8px">The mentor market opens twice a year: in May, as the season starts, and at kickoff in September. Anyone you have not brought on by then moves on and a new group volunteers.</p></div>' + programCard() + fllCard() + alumniCard() + '</div>';
   }
 
   /* ---------- Sponsors ---------- */
   function sponsors() {
     const st = G.state;
-    const offers = st.offers.map((o, i) => '<tr><td><b>' + e(o.name) + '</b></td><td class="num">' + U.money(o.amount) + '</td><td class="num">' + Math.round(C.pitchChance(o) * 100) + '%</td><td class="right">' + btn('Pitch', 'pitch', i, { off: st.pitched, cls: 'small primary' }) + '</td></tr>').join('');
+    const offers = st.offers.map((o, i) => '<tr><td><b>' + e(o.name) + '</b>' + (o.alum ? '<div class="muted">Founded by your alum ' + e(o.alum) + '</div>' : '') + '</td><td class="num">' + U.money(o.amount) + '</td><td class="num">' + Math.round(C.pitchChance(o) * 100) + '%</td><td class="right">' + btn('Pitch', 'pitch', i, { off: st.pitched, cls: 'small primary' }) + '</td></tr>').join('');
     return '<div class="grid"><div class="card c4"><h3>Budget this season</h3><table><tr><td>Budget</td><td class="right num"><b>' + U.money(st.team.money) + '</b></td></tr><tr><td>Income</td><td class="right num good">' + U.money(st.ledger.income) + '</td></tr><tr><td>Spent</td><td class="right num bad">' + U.money(st.ledger.spent) + '</td></tr></table>' +
       '<h3 style="margin-top:14px">Current sponsors</h3>' + (st.sponsors.length ? '<table>' + st.sponsors.map((s) => '<tr><td>' + e(s.name) + '</td><td class="right num">' + U.money(s.amount) + '</td></tr>').join('') + '</table>' : '<p class="muted">None yet.</p>') +
       '<p class="muted" style="margin-top:8px">Sponsors pay once per season. Most renew if you keep your reputation up and meet your goal.</p></div>' +
@@ -437,11 +463,22 @@
       const order = E.rankings(ev), recs = E.recommend(ev, need.options), acc = C.scoutAccuracy(ev.scouts);
       const cell = (v) => '<td class="num">' + (v == null ? '?' : v) + '</td>';
       return note + '<h2>Alliance selection</h2><p>You are captain of <b>Alliance ' + need.seed + '</b>. Pick your partner for the playoffs.</p>' +
-        '<p class="muted">Sorted by your scouts\' recommendation. Scouting accuracy at this event: <b>' + acc + '%</b>' + (acc < 50 ? ', so treat these numbers with caution' : '') + '. Ratings are out of 100; "?" means nobody watched that team.</p>' +
+        '<p class="muted">Sorted by your scouts\' recommendation. Scouting accuracy at this event: <b>' + acc + '%</b>' + (acc < 50 ? ', so treat these numbers with caution' : '') + '. Ratings are out of 100; "?" means nobody watched that team. Notes from earlier events this season count too, at half weight.</p>' +
         '<div class="scroll"><table><tr><th></th><th>Team</th><th>Rank</th><th>Record</th><th>Avg pts</th><th>Auto</th><th>Teleop</th><th>Endgame</th><th>Reliab.</th><th></th></tr>' +
         recs.map((r, i) => { const t = E.team(ev, r.id), s = ev.stats[r.id], sc = r.scout || {};
           return '<tr class="' + (i === 0 ? 'me' : '') + '"><td>' + (i < 3 ? '<span class="tag a">#' + (i + 1) + '</span>' : '') + '</td><td>' + tname(t) + (i < 3 ? '<div class="muted">' + r.reason + '</div>' : '') + '</td><td class="num">' + (order.indexOf(r.id) + 1) + '</td><td class="num">' + s.w + '-' + s.l + '-' + s.t + '</td><td class="num">' + E.avg(ev, r.id).toFixed(1) + '</td>' +
-            cell(sc.auto) + cell(sc.tele) + cell(sc.end) + cell(sc.rel) + '<td class="right">' + btn('Pick', 'pick', r.id, { cls: 'small ' + (i === 0 ? 'primary' : '') }) + '</td></tr>'; }).join('') + '</table></div>';
+            cell(sc.auto) + cell(sc.tele) + cell(sc.end) + cell(sc.rel).replace('</td>', (sc.before && !sc.seen ? ' <span class="tag" title="From notes at earlier events">earlier</span>' : '') + '</td>') + '<td class="right">' + btn('Pick', 'pick', r.id, { cls: 'small ' + (i === 0 ? 'primary' : '') }) + '</td></tr>'; }).join('') + '</table></div>';
+    }
+    if (need.need === 'invite') {
+      const t = E.team(ev, need.from), sc = E.scout(ev, need.from), st2 = ev.stats[need.from], order = E.rankings(ev);
+      const myRank = order.indexOf('P') + 1, captainsLeft = 4 - ev.sel.alliances.length;
+      const higher = ev.sel.order.filter((id) => id !== 'P' && !(ev.declined || []).includes(id) && ![].concat.apply([], ev.sel.alliances).includes(id) && id !== need.from && order.indexOf(id) < order.indexOf('P')).length;
+      return note + '<h2>Alliance selection</h2><p><b>' + tname(t) + '</b>, captain of <b>Alliance ' + need.seed + '</b>, invites you to join them.</p>' +
+        '<table style="max-width:560px"><tr><td>Their rank</td><td class="right num">' + (order.indexOf(need.from) + 1) + ' (' + st2.w + '-' + st2.l + '-' + st2.t + ')</td></tr><tr><td>Average points</td><td class="right num">' + E.avg(ev, need.from).toFixed(1) + '</td></tr>' +
+        (sc ? '<tr><td>Scouted</td><td class="right">auto ' + sc.auto + ' · teleop ' + sc.tele + ' · endgame ' + sc.end + ' · reliability ' + sc.rel + '</td></tr>' : '<tr><td>Scouted</td><td class="right muted">Nobody watched them</td></tr>') + '</table>' +
+        '<p class="muted" style="margin-top:10px">You are ranked ' + myRank + '. If you decline, no other alliance can pick you at this event, but you still become a captain if a captain\'s spot reaches you: ' +
+        (higher < captainsLeft ? '<b>that looks likely</b>, with ' + higher + ' unpicked team' + (higher === 1 ? '' : 's') + ' ranked above you and ' + (captainsLeft - 1) + ' more captain spot' + (captainsLeft - 1 === 1 ? '' : 's') + ' after this one.' : '<b>that looks unlikely</b>, with ' + higher + ' unpicked teams ranked above you and ' + (captainsLeft - 1) + ' captain spots left. Declining probably means sitting out the playoffs.') + '</p>' +
+        '<div class="row" style="margin-top:14px">' + btn('Accept', 'invite', '1', { cls: 'primary big' }) + btn('Decline', 'invite', '0', { cls: 'big' }) + '</div>';
     }
     const s = ev.summary;
     if (ev.type === 'meet') return note + '<h2>' + ev.name + ' complete</h2><table><tr><td>Record at this meet</td><td class="right"><b>' + s.record + '</b></td></tr><tr><td>League standing</td><td class="right"><b>' + s.rank + '</b> of ' + s.of + '</td></tr></table>' +
@@ -487,10 +524,10 @@
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
       '<li>Every upgrade costs <b>reliability</b>. Spend hours on Test & Tune before an event or watch your robot die on the field.</li><li><b>Driver practice</b> makes cycles faster and penalties rarer.</li></ul>' +
       '<h2>Parts and the inbox</h2><ul><li>Every upgrade is built from <b>parts</b>. Starting an upgrade uses what is in your inventory and buys the rest. Parts cost ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more once the season starts, and the shop can <b>sell out</b> of a part for a week, most often right after kickoff. Upgrades never wait for parts: anything the shop is out of comes from a second vendor at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%. Stock up over the summer.</li><li>The <b>skill tree</b> on the Skills page is studied with team hours, in or out of season, and you can split hours across several skills at once. Skills are permanent: some make work go further, and the advanced design concepts cannot be built without theirs.</li><li><b>Offseason events</b> on the Season page are optional summer tournaments played with your <b>offseason robot</b>: rebuild last season\'s robot, or build one for an older game if you are new, in stages on the Build page. Sign up before the month they are held. The <b>drivetrain</b> is the one subsystem you can start building before kickoff, and the Build page also lists one-off <b>summer projects</b> (a summer camp, a code library, a sponsor tour and more).</li><li><b>FLL feeder teams</b> on the Team page cost team hours each turn but add outreach and, after a season, send freshmen who already know robots.</li><li><b>Field kits</b> are this season\'s game elements to practise on. Preorder one on the Parts &amp; Shop page before kickoff; afterwards they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.</li><li>Leftover parts carry over, and half of the parts on last year\'s robot are salvaged.</li><li>The <b>inbox</b> brings decisions: sponsor requests, breakdowns, student issues. You must answer them before the calendar moves on.</li></ul><h2>Events</h2><ul><li>Matches are 2 v 2: 30 seconds of autonomous, then two minutes of driving, with endgame tasks in the last 30 seconds.</li><li>Win = 2 ranking points, tie = 1. The top four teams become alliance captains and pick a partner each.</li>' +
-      '<li>Students who are not on the drive team form your <b>event crew</b>. Split them between scouts, who make your reports on other teams more accurate, and the pit, where each adds reliability. If you finish as a captain, the scouts recommend who to pick.</li><li>Playoffs are best-of-three semifinals and a final.</li><li>You can watch a match, quick-sim it, or simulate every remaining qualification match at once and pick the event up at alliance selection.</li><li>Advancement goes to the Inspire Award winner, the winning and finalist alliances, the Think Award winner, then by rank. Nominate a mentor on the Team screen for the Compass Award. The <b>World Inspire Award</b> is the highest honour in the game and transforms your program. A great portfolio and outreach record can carry a team with an average robot.</li>' +
+      '<li>Students who are not on the drive team form your <b>event crew</b>. Split them between scouts, who make your reports on other teams more accurate (their notes carry on to later events in the season, at half weight), and the pit, where each adds reliability. If you finish as a captain, the scouts recommend who to pick.</li><li>Playoffs are best-of-three semifinals and a final.</li><li>You can watch a match, quick-sim it, or simulate every remaining qualification match at once and pick the event up at alliance selection.</li><li>Advancement goes to the Inspire Award winner, the winning and finalist alliances, the Think Award winner, then by rank. Nominate a mentor on the Team screen for the Compass Award. The <b>World Inspire Award</b> is the highest honour in the game and transforms your program. A great portfolio and outreach record can carry a team with an average robot.</li>' +
       '<li>During a live match you can make <b>coach calls</b>: push for speed at the risk of breakdowns and penalties, play it safe, or send the robot to the endgame early.</li></ul>' +
-      '<h2>The long game</h2><ul><li>Meeting your season goal brings a grant and reputation. Reputation unlocks better sponsors, mentors and recruits.</li><li>Seniors graduate. Train the younger students before you need them.</li></ul>' +
-      '<h2>Save</h2><p>The game autosaves in this browser after every action.</p><div class="row">' + btn('Delete save and return to menu', 'wipe') + '</div></div>';
+      '<h2>The long game</h2><ul><li>Meeting your season goal brings a grant and reputation. Reputation unlocks better sponsors, mentors and recruits.</li><li>Seniors graduate. Train the younger students before you need them.</li><li>The <b>program</b> grows in four tiers, from garage club to flagship program, as you build seasons, reputation and banners. Each tier brings school funding every season and a bigger roster. From the second tier you can start a <b>B team</b> on the Team page: it costs money and coaching hours, plays the autumn qualifier on its own and sends trained students up to the main team.</li><li><b>Alumni</b> stay in touch. Some years later they may come back as discounted mentors, judges, sponsors with a soft spot for you, fund drives, or coaches of a rival team.</li><li>The <b>robot wears out</b>: every match and hour of driving adds wear, which costs reliability and, when heavy, performance. Assign Maintenance hours to fix it. Before each event the robot goes through <b>inspection</b>: a fresh upgrade, a half-built project, low reliability or heavy wear raise the chance it misses your first match or two.</li></ul>' +
+      '<h2>Save</h2><p>The game autosaves in this browser after every action. Download a copy to keep it safe, move it to another computer or browser, or go back to an earlier point later.</p><div class="row">' + btn('Download save file', 'exportSave', undefined, { cls: 'primary' }) + btn('Load from file', 'importSave') + btn('Delete save and return to menu', 'wipe') + '</div></div>';
   }
 
   /* ---------- Modals ---------- */
@@ -565,6 +602,17 @@
       UI.tab = 'hq';
     },
     continue() { if (G.load()) UI.tab = G.state.event ? 'event' : 'hq'; },
+    exportSave() {
+      const text = G.exportSave();
+      if (!text) return false;
+      const a = document.createElement('a'), st = G.state;
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = 'ftc-manager-' + st.team.number + '-season' + st.season + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      return false;
+    },
+    importSave() { if (G.state && !confirm('Loading a file replaces the career you are playing now. Continue?')) return false; document.getElementById('savefile').click(); return false; },
     wipe() { if (confirm('Delete your saved career? This cannot be undone.')) { V.stop(); G.wipe(); G.state = null; Object.assign(UI, { need: null, live: null, result: null }); } },
     tab(v) { UI.tab = v; },
     advance() {
@@ -580,6 +628,8 @@
     overtime(v) { G.state.overtime = v === '1'; C.sanitizeAlloc(); },
     offbot() { C.startOffBot(); },
     buyShort() { C.buyShortfall(); },
+    bteam() { C.startBTeam(); },
+    closeBteam() { if (confirm('Fold the B team into the main team? Its students stop competing separately.')) C.closeBTeam(); },
     summer(v) { C.startSummer(v); },
     fll() { C.startFll(); },
     closeFll(v) { if (confirm('Fold this FLL team? The families will be disappointed (−1 reputation).')) C.closeFll(+v); },
@@ -624,6 +674,7 @@
     finishLive() { V.stop(); finishMatch(UI.live.match, UI.live.m); },
     next() { UI.result = null; },
     pick(v) { G.state.event.playerPick = v; UI.need = null; },
+    invite(v) { G.state.event.inviteAnswer = v === '1'; UI.need = null; },
     leave() { C.finishEvent(); UI.need = null; UI.tab = 'hq'; },
   };
 
@@ -632,13 +683,26 @@
     if (!el || el.disabled) return;
     const fn = act[el.dataset.a];
     if (!fn) return;
-    if (['watch', 'quick', 'pick', 'leave', 'next'].includes(el.dataset.a)) UI.note = null;
+    if (['watch', 'quick', 'pick', 'invite', 'leave', 'next'].includes(el.dataset.a)) UI.note = null;
     if (!G.state && document.getElementById('tn')) { UI.name = document.getElementById('tn').value; UI.num = document.getElementById('tnum').value; }
     if (fn(el.dataset.v) === false) return;
     G.save();
     UI.render();
   });
   document.addEventListener('change', (ev) => {
+    if (ev.target.id === 'savefile') {
+      const f = ev.target.files[0];
+      ev.target.value = '';
+      if (!f) return;
+      f.text().then((text) => {
+        const why = G.importSave(text);
+        if (why) { alert(why); return; }
+        V.stop(); Object.assign(UI, { need: null, live: null, result: null, note: null });
+        UI.tab = G.state.event ? 'event' : 'hq';
+        UI.render();
+      });
+      return;
+    }
     const any = ev.target.closest('[data-c]');
     if (any && any.dataset.c === 'game') { UI.game = any.value; return; }
     if (any && any.dataset.c === 'hours') { C.setHours(any.dataset.v, any.value); G.save(); UI.render(); return; }

@@ -7,7 +7,7 @@
   D.MONTHS = ['May', 'June', 'July', 'August'];
   D.VENDOR_MONTH = 2; // vendors launch new products in July
   D.WEEKS = { q1: 8, q2: 12, regional: 16, worlds: 20, meets: [6, 8, 10], league: 12 };
-  D.MATCH = { auto: 30, total: 150, endgame: 120, penalty: 10 };
+  D.MATCH = { auto: 30, total: 150, endgame: 120, penalty: 10, major: 30 };
 
   /* ---- Season games (all fictional). Layout coordinates are for the red
      alliance on a unit field; blue is rotated 180 degrees. ---- */
@@ -245,6 +245,7 @@
   /* ---- Weekly activities besides subsystem projects ---- */
   D.ACTS = [
     { id: 'test', name: 'Test & Tune', skill: 'mech', desc: 'Raises reliability. Every upgrade knocks it back down.' },
+    { id: 'maintain', name: 'Maintenance', skill: 'mech', desc: 'Rebuilds worn mechanisms, most worn first. Uses a spare part now and then.' },
     { id: 'practice', name: 'Driver Practice', skill: 'drive', desc: 'Faster cycles and fewer penalties. Needs a driving robot.' },
     { id: 'portfolio', name: 'Engineering Portfolio', skill: 'biz', desc: 'Documents your season for the judges (Inspire, Think).' },
     { id: 'outreach', name: 'Outreach', skill: 'biz', desc: 'Builds reputation, recruits and the Connect award case.' },
@@ -330,8 +331,25 @@
   /* ---- Mentor backgrounds: flavour only. ---- */
   D.MENTOR_BG = ['Mechanical engineer', 'Software developer', 'Retired machinist', 'Parent volunteer', 'College engineering student', 'Former FTC student',
     'High school physics teacher', 'Electrician', 'Small business owner', 'Former FRC 2147 student', 'Former FRC 4513 mentor', 'Aerospace technician'];
+  /* ---- Program growth. A program moves up a tier at the end of a season once
+     it meets the next tier's bar; it never moves down. funding is paid by the
+     school each season, roster is the most students the team can carry. ---- */
+  D.PROGRAM = [
+    { name: 'Garage club', funding: 0, roster: 15, desc: 'A handful of students and a borrowed corner of a workshop.' },
+    { name: 'School team', funding: 1000, roster: 16, need: { seasons: 1, rep: 28 }, desc: 'The school recognises the team and chips in for the season. A B team becomes possible.' },
+    { name: 'Established program', funding: 2500, roster: 18, need: { seasons: 2, rep: 48, met: 2 }, desc: 'A real line in the school budget and a waiting list of students.' },
+    { name: 'Flagship program', funding: 5000, roster: 20, need: { seasons: 3, rep: 68, banners: 2 }, desc: 'The program the district points to: a full budget and students who join for it.' },
+  ];
+  /* ---- A B team: a second FTC team of newer students, coached by the program. ---- */
+  D.BTEAM = { start: 800, renew: 500, hoursWeek: 4, hoursMonth: 12, minTier: 1, promote: 2 };
   /* ---- FIRST LEGO League feeder teams the program starts and mentors. ---- */
   D.FLL = { start: 400, renew: 150, max: 3, hoursWeek: 3, hoursMonth: 10, outreachWeek: 1.5, outreachMonth: 4, names: ['Juniors', 'Cubs', 'Sparks', 'Bricks', 'Minis'] };
+  /* ---- Wear: matches and driving wear the robot out. Each built subsystem
+     gains match (+level × perLevel) wear per match played and practice wear
+     per standard hour of driver practice. Wear costs reliability and, past
+     statFrom, that subsystem's stat. Maintenance removes wear and uses one
+     part per partEvery points. ---- */
+  D.WEAR = { match: 2.2, perLevel: 0.12, practice: 0.06, rel: 0.15, statFrom: 60, stat: 0.25, partEvery: 25 };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
 
   /* ---- Season field kits: this year's game elements to practise on. Preordered
@@ -506,6 +524,7 @@
   /* ---- Happenings: things that just happen, with no decision. Picked at random on
      some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
   D.HAPPENINGS = [
+    { id: 'alumfund', when: 'any', need: 'alumni', title: 'Alumni fund drive', body: 'A group of alumni organised a fund drive for the team they came up through.', fx: { money: 600, morale: 3 } },
     { id: 'frcdonation', when: 'any', title: 'A box from FRC 2147', body: 'An FRC team, 2147, cleared out their storage room and dropped off a box of spare motors, extrusion and hardware they had no use for.', fx: { parts: { motor: 2, structure: 4, hardware: 6 }, morale: 3 } },
     { id: 'pitneighbours', when: 'season', need: 'robot', title: 'Good pit neighbours', body: 'At the last event your pit neighbours, team 23511, saw {student} hunting for a spare servo and handed one over without being asked. Gracious professionalism in action.', fx: { parts: { servo: 1 }, morale: 5 } },
     { id: 'viral', when: 'any', title: 'Video goes viral', body: 'A clip of the robot went viral overnight.', fx: { rep: 2, outreach: 4 } },
