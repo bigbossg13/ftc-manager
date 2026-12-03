@@ -48,7 +48,7 @@
   function makeMentors() {
     return Object.keys(D.MENTOR_AREAS).map((area) => {
       const skill = U.rint(1, 5);
-      return { id: 'm' + Date.now().toString(36) + uid++, name: personName(), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
+      return { id: 'm' + Date.now().toString(36) + uid++, name: personName(), bg: U.pick(D.MENTOR_BG), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
     });
   }
   /** The mentor market opens twice a year, in May and at kickoff in September:
@@ -810,7 +810,7 @@
     }
     if (fx.addMentor && st.mentors.length < C.mentorSlots()) {
       const skill = U.rint(2, 4), area = U.pick(Object.keys(D.MENTOR_AREAS)), name = personName();
-      st.mentors.push({ id: 'm' + Date.now().toString(36) + uid++, name, area, skill, minRep: 0, cost: 0 });
+      st.mentors.push({ id: 'm' + Date.now().toString(36) + uid++, name, bg: U.pick(D.MENTOR_BG), area, skill, minRep: 0, cost: 0 });
       C.news(name + ' joins as a volunteer ' + D.MENTOR_AREAS[area] + ' mentor, at no cost.');
     }
     if (fx.loseMentor) { const i = st.mentors.findIndex((m) => m.name === vars.mentor); if (i >= 0) C.dismiss(i); }

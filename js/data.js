@@ -327,6 +327,9 @@
     sp('alumni', 'Alumni night', 15, 100, 'biz', { morale: 6, rep: 1, train: 3 }, 'Invite graduates back to teach a workshop and tell stories.'),
   ];
   D.summer = (id) => D.SUMMER.find((x) => x.id === id);
+  /* ---- Mentor backgrounds: flavour only. ---- */
+  D.MENTOR_BG = ['Mechanical engineer', 'Software developer', 'Retired machinist', 'Parent volunteer', 'College engineering student', 'Former FTC student',
+    'High school physics teacher', 'Electrician', 'Small business owner', 'Former FRC 2147 student', 'Former FRC 4513 mentor', 'Aerospace technician'];
   /* ---- FIRST LEGO League feeder teams the program starts and mentors. ---- */
   D.FLL = { start: 400, renew: 150, max: 3, hoursWeek: 3, hoursMonth: 10, outreachWeek: 1.5, outreachMonth: 4, names: ['Juniors', 'Cubs', 'Sparks', 'Bricks', 'Minis'] };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
