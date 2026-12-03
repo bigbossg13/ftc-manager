@@ -631,7 +631,23 @@
     st.event.scouts = C.scouts();
     st.event.calWeek = cal.week;
     if (cal.type === 'regional') st.event.slots = C.region().worlds;
+    if (cal.type === 'regional' || cal.type === 'worlds') st.event.coachCompass = coachNominated();
     C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) + (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
+  }
+
+  /** How good the season has been, as the students see it: 0 to 5. */
+  C.seasonHighs = function () {
+    const st = G.state;
+    const banners = st.banners.filter((b) => b.season === st.season && b.text !== 'Offseason Champion').length;
+    return (banners ? 1 : 0) + (banners > 1 ? 1 : 0) + (st.flags.qualWorlds ? 1 : 0) + (st.morale >= 80 ? 1 : 0) + (st.awards.outreach >= 60 ? 1 : 0);
+  };
+  /** Before a championship, after a really good season, the students may quietly
+      send in a Compass Award video for you, the head coach. You are not told. */
+  function coachNominated() {
+    const st = G.state;
+    if (st.flags.coachCompass || st.morale < 65) return false;
+    const highs = C.seasonHighs();
+    return highs >= 3 && G.rand() < 0.15 + 0.1 * (highs - 3);
   }
 
   /** Advance one turn: a month in the offseason, a week in season.
@@ -883,8 +899,25 @@
     C.news('Arrived at the ' + info.name + ' with the offseason robot (' + D.game(C.offGame()).name + ').');
   }
 
+  const COACH_QUOTES = [
+    '"You never once told us what to build. You just kept asking the right questions." (from the video)',
+    '"Coach was there at 6 a.m. every Saturday, even the week the drivetrain caught fire." (from the video)',
+    '"When we lost in the semis last year, Coach made us write down three things we were proud of. We kept the list." (from the video)',
+    '"Our coach taught us the robot is the least important thing we build." (from the video)',
+    '"Every one of us has a story about a time Coach stayed late to help. That\'s why this video is twelve minutes long." (from the video)',
+  ];
   /** Queue the congratulations screen shown after a big win. */
-  function congrats(c) { G.state.congrats = c; G.state.modal = 'congrats'; }
+  function congrats(c) {
+    const st = G.state;
+    if (st.modal === 'congrats' && st.congrats) { (st.congratsNext = st.congratsNext || []).push(c); return; }
+    st.congrats = c; st.modal = 'congrats';
+  }
+  /** Close the congratulations screen, or move on to the next one queued. */
+  C.closeCongrats = function () {
+    const st = G.state, next = (st.congratsNext || []).shift();
+    if (next) { st.congrats = next; return; }
+    st.modal = null; st.congrats = null;
+  };
   C.finishEvent = function () {
     const st = G.state, ev = st.event, s = ev.summary;
     if (ev.type === 'offseason') {
@@ -917,7 +950,10 @@
     const mult = { qual: 1, league: 1, regional: 1.8, worlds: 3 }[ev.type];
     if (s.result === 'Winning Alliance') st.banners.push({ season: st.season, text: 'Winning Alliance', sub: ev.name });
     const worldInspire = ev.type === 'worlds' && s.awards.includes('Inspire Award');
-    s.awards.forEach((a) => { if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' }); });
+    s.awards.forEach((a) => {
+      if (a === 'Compass Award' && s.coachCompass) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: 'Head Coach', compass: true });
+      else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
+    });
     let rep = { 'Winning Alliance': 4, Finalist: 3, Semifinalist: 1.5 }[s.result] || 0;
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
@@ -961,6 +997,21 @@
       if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '!');
       congrats({ kind: ev.type === 'worlds' && won ? 'worldChamp' : insp ? 'inspire' : 'win',
         title: ev.type === 'worlds' && won ? 'World Champions!' : won && insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
+    }
+    if (s.coachCompass) {
+      // The secret is out: the students nominated you.
+      st.flags.coachCompass = true;
+      st.morale = U.clamp(st.morale + 8, 5, 100);
+      C.rep(3);
+      congrats({ kind: 'compass', title: 'Compass Award: Head Coach', hello: 'Surprise, Coach!', event: ev.name, lines: [
+        'The judges call your team number for the Compass Award, and then they read out your name.',
+        'Your students nominated you without telling you. They filmed the video in secret over the past few weeks.',
+        U.pick(COACH_QUOTES),
+        'Morale +8 and reputation +3. A Compass banner with your name on it hangs on the Season screen.'] });
+      C.news('🧭 COMPASS AWARD for the head coach at the ' + ev.name + '. The students had nominated you in secret.');
+    } else if (ev.coachCompass) {
+      C.news('On the bus home someone lets slip that the students had secretly nominated you for the Compass Award at the ' + ev.name + '. It didn\'t win, but they wanted you to know.');
+      st.morale = U.clamp(st.morale + 2, 5, 100);
     }
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;
