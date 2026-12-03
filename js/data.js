@@ -303,6 +303,14 @@
     { id: 'invitational', month: 2, name: 'Midsummer Invitational', tier: 'elite', fee: 250, minRep: 40, desc: 'The region\'s strongest programs, by invitation.' },
     { id: 'classic', month: 3, name: 'Preseason Classic', tier: 'open', fee: 120, minRep: 0, desc: 'An open tournament to close out the summer.' },
   ];
+  /* ---- Offseason robot: built in stages over the summer for offseason events.
+     A rookie builds one from scratch for a practice game; a returning team
+     rebuilds last season's robot. hours are standard hours, cost is cash. ---- */
+  D.OFFBOT = {
+    stages: 3,
+    fresh: { hours: [40, 45, 55], cost: [300, 250, 250], per: 10, base: { speed: 30, intake: 30, scorer: 30, endgame: 24, auto: 20, rel: 72 } },
+    rebuild: { hours: [25, 35, 45], cost: [150, 200, 250], per: 5 },
+  };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
 
   /* ---- Season field kits: this year's game elements to practise on. Preordered
@@ -315,13 +323,19 @@
   D.FIELD_DELAY = 2; // weeks to arrive when ordered after kickoff
 
   D.FACILITIES = [
-    { id: 'printer', name: '3D Printer', cost: 400, desc: '+10% build speed' },
-    { id: 'cnc', name: 'CNC Router', cost: 1500, desc: '+15% build speed' },
-    { id: 'field', name: 'Field Perimeter & Tiles', cost: 700, desc: '+30% driver practice and testing, every season' },
-    { id: 'sensors', name: 'Sensor & Odometry Kit', cost: 500, desc: '+20% software progress' },
-    { id: 'laptops', name: 'Team Laptops', cost: 700, desc: '+10% software and portfolio' },
-    { id: 'pit', name: 'Pit Display & Banner', cost: 300, desc: '+15% outreach and fundraising' },
-    { id: 'space', name: 'Bigger Workshop', cost: 2200, desc: '+6 team hours per week, +1 mentor slot' },
+    { id: 'printer', cat: 'Build', name: '3D Printer', cost: 400, desc: '+10% build speed' },
+    { id: 'cnc', cat: 'Build', name: 'CNC Router', cost: 1500, desc: '+15% build speed' },
+    { id: 'lathe', cat: 'Build', name: 'Lathe & Mini Mill', cost: 1800, desc: '+10% build speed: custom shafts and hubs in-house' },
+    { id: 'sensors', cat: 'Software & electrical', name: 'Sensor & Odometry Kit', cost: 500, desc: '+20% software progress' },
+    { id: 'laptops', cat: 'Software & electrical', name: 'Team Laptops', cost: 700, desc: '+10% software and portfolio' },
+    { id: 'bench', cat: 'Software & electrical', name: 'Electronics Bench', cost: 450, desc: '+20% testing: soldering station, crimpers and a bench supply' },
+    { id: 'batteries', cat: 'Software & electrical', name: 'Battery Charging Station', cost: 250, desc: '+2 reliability at events: every battery goes on the field full' },
+    { id: 'field', cat: 'Driving', name: 'Field Perimeter & Tiles', cost: 700, desc: '+30% driver practice and testing, every season' },
+    { id: 'practicebot', cat: 'Driving', name: 'Practice Drivetrain', cost: 900, desc: '+20% driver practice: drivers train while the real robot is in pieces' },
+    { id: 'pit', cat: 'Team', name: 'Pit Display & Banner', cost: 300, desc: '+15% outreach and fundraising' },
+    { id: 'camera', cat: 'Team', name: 'Camera & Editing Kit', cost: 350, desc: '+10% portfolio and outreach: build videos and photos' },
+    { id: 'space', cat: 'Team', name: 'Bigger Workshop', cost: 2200, desc: '+6 team hours per week, +1 mentor slot' },
+    { id: 'van', cat: 'Team', name: 'Team Van & Trailer', cost: 3000, desc: '25% off event entry and travel' },
   ];
 
   /* ---- Vendor products. A few launch each summer and last one season. ---- */

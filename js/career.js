@@ -51,6 +51,13 @@
       return { id: 'm' + Date.now().toString(36) + uid++, name: personName(), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
     });
   }
+  /** The mentor market opens twice a year, in May and at kickoff in September:
+      everyone the team did not bring on moves on and a new group volunteers. */
+  function openMentorMarket(st, announce) {
+    st.mentorPool = makeMentors();
+    if (announce) C.news('Mentor market: ' + st.mentorPool.length + ' new volunteers are available on the Team page until ' + (st.kickoff ? 'May' : 'kickoff') + '.');
+  }
+  C.nextMentorMarket = () => (G.state.kickoff ? 'May, at the start of next season' : 'Kickoff in September');
   function pickGame(st) {
     if (st.order[st.season - 1]) return st.order[st.season - 1];
     return U.pick(D.GAMES.filter((g) => g.id !== st.game)).id;
@@ -61,14 +68,17 @@
     st.calendar = calendar(st.format);
     st.goal = goalIndex(st.team.rep);
     st.offers = makeOffers(st);
-    st.mentorPool = makeMentors();
+    openMentorMarket(st, st.season > 1);
     st.vendor = U.shuffle(D.VENDOR).slice(0, 3).map((x) => x.id);
     st.perks = {};
     st.league = st.format === 'league' ? { ids: U.shuffle(st.world.teams).slice(0, 15).map((t) => t.id), stats: null } : null;
     st.period = 'pre'; st.month = 0; st.week = 0; st.hoursMod = 0;
     st.stock = Object.assign({}, D.STOCK_MAX);
     st.fieldKit = null;
-    st.offseason = st.lastRobot ? D.OFFSEASON.map((o) => ({ id: o.id, entered: false, done: false, summary: null })) : [];
+    st.offseason = D.OFFSEASON.map((o) => ({ id: o.id, entered: false, done: false, summary: null }));
+    st.offBot = { stage: 0, progress: 0, active: false };
+    // A team with no robot of its own practises on an older game.
+    if (!st.lastRobot) st.offGame = st.offGame || U.pick(D.SIM).id;
     C.autoDriveTeam();
     const goal = D.GOALS[st.goal];
     C.mail('School board', 'Season goal', 'This year the board expects the team to: ' + goal.text.charAt(0).toLowerCase() + goal.text.slice(1) + '. Meeting it earns a ' + U.money(goal.grant) + ' grant.');
@@ -276,13 +286,15 @@
   /** Scouting accuracy, 0-100: more scouts and the Match Scouting skill see more clearly. */
   C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting'), 0, 100);
   /** Reliability gained at an event from students keeping the robot running. */
-  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5);
+  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0);
+  /** What an event costs this team: the van takes a quarter off entry and travel. */
+  C.eventFee = (c) => (G.state.facilities.van ? Math.round(c.fee * 0.75 / 10) * 10 : c.fee);
 
   C.playerPerf = function () {
     const st = G.state;
-    // Offseason events are played with last season's robot and this year's drive team.
+    // Offseason events are played with the offseason robot and this year's drive team.
     const pit = st.event ? C.pitBonus() : 0;
-    if (st.event && st.event.type === 'offseason') return Object.assign({}, st.lastRobot.perf, { rel: Math.min(99, st.lastRobot.perf.rel + pit), driver: C.driverSkill() });
+    if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf(); return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill() }); }
     return { speed: C.stat('drive'), intake: C.stat('intake'), scorer: C.stat('scorer'), endgame: C.stat('endgame'),
       auto: C.stat('software'), rel: Math.min(99, Math.round(G.state.robot.rel + pit + (st.event ? 3 * C.power('wiring') : 0))), driver: C.driverSkill() };
   };
@@ -346,7 +358,46 @@
     if (id === 'test') return Object.values(st.robot.subs).some((s) => s.level > 0) ? '' : 'Nothing to test yet';
     if (id === 'practice') return st.robot.subs.drive.level > 0 ? '' : 'Needs a drivetrain';
     if (C.skillOf(id)) return C.skillLocked(C.skillOf(id).id);
+    if (id === 'offbot') return !C.inPre() ? 'Offseason only' : !C.offBot().active ? 'Start a stage first' : '';
     return '';
+  };
+  /* ---------- Offseason robot ---------- */
+  C.offBot = () => { const st = G.state; if (!st.offBot) st.offBot = { stage: 0, progress: 0, active: false }; return st.offBot; };
+  /** The game offseason events are played in: last season's, or a practice game for a team with no robot yet. */
+  C.offGame = () => { const st = G.state; return st.lastRobot ? st.lastRobot.game : st.offGame || (st.offGame = U.pick(D.SIM).id); };
+  const offPlan = () => (G.state.lastRobot ? D.OFFBOT.rebuild : D.OFFBOT.fresh);
+  /** Standard hours and cash for the next stage, or null once every stage is built. */
+  C.offBotNext = function () {
+    const b = C.offBot(), P = offPlan();
+    return b.stage >= D.OFFBOT.stages ? null : { stage: b.stage + 1, hours: P.hours[b.stage], cost: P.cost[b.stage] };
+  };
+  C.offBotWork = () => { const n = C.offBotNext(); return n ? n.hours : 0; };
+  /** The robot the team takes to offseason events, or null if it has none. */
+  C.offRobotPerf = function () {
+    const st = G.state, b = C.offBot(), P = offPlan(), out = {};
+    if (!st.lastRobot && !b.stage) return null;
+    const base = st.lastRobot ? st.lastRobot.perf : P.base, n = st.lastRobot ? b.stage : b.stage - 1;
+    ['speed', 'intake', 'scorer', 'endgame', 'auto'].forEach((k) => { out[k] = Math.min(95, Math.round(base[k] + P.per * n)); });
+    out.rel = Math.min(97, Math.round(base.rel + 3 * n));
+    return out;
+  };
+  /** '' if the next stage can be started now, otherwise why not. */
+  C.offBotLocked = function () {
+    const b = C.offBot(), n = C.offBotNext();
+    if (!C.inPre()) return 'Offseason only';
+    if (!n) return 'Fully built';
+    if (b.active) return 'In progress';
+    if (G.state.team.money < n.cost) return 'Not enough money';
+    return '';
+  };
+  C.startOffBot = function () {
+    if (C.offBotLocked()) return false;
+    const n = C.offBotNext();
+    C.pay(n.cost);
+    Object.assign(C.offBot(), { active: true, progress: 0 });
+    // Enough hours to finish the stage this month, as far as free hours allow.
+    C.setAlloc('offbot', Math.min(Math.ceil(n.hours / C.eff('offbot')), C.hours() - C.used()));
+    return true;
   };
   C.setAlloc = function (id, delta) {
     const st = G.state;
@@ -360,7 +411,7 @@
     const st = G.state;
     Object.keys(st.alloc).forEach((id) => {
       // Drop anything this version does not know (plans from older saves).
-      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id)) delete st.alloc[id];
+      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id) && id !== 'offbot') delete st.alloc[id];
       else if (C.locked(id)) st.alloc[id] = 0;
     });
     let over = C.used() - C.hours();
@@ -373,9 +424,9 @@
   C.mentorBonus = (k) => G.state.mentors.filter((m) => m.area === k).reduce((a, m) => a + 0.06 * m.skill, 0);
   C.mentorSlots = () => 3 + (G.state.facilities.space ? 1 : 0);
   const FAC = {
-    drive: { printer: 0.1, cnc: 0.15 }, intake: { printer: 0.1, cnc: 0.15 }, scorer: { printer: 0.1, cnc: 0.15 }, endgame: { printer: 0.1, cnc: 0.15 },
-    software: { sensors: 0.2, laptops: 0.1 }, test: { field: 0.3 }, practice: { field: 0.3 }, portfolio: { laptops: 0.1 },
-    outreach: { pit: 0.15 }, fundraise: { pit: 0.15 }, training: {},
+    offbot: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, drive: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, intake: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, scorer: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, endgame: { printer: 0.1, cnc: 0.15, lathe: 0.1 },
+    software: { sensors: 0.2, laptops: 0.1 }, test: { field: 0.3, bench: 0.2 }, practice: { field: 0.3, practicebot: 0.2 }, portfolio: { laptops: 0.1, camera: 0.1 },
+    outreach: { pit: 0.15, camera: 0.1 }, fundraise: { pit: 0.15 }, training: {},
   };
   /** Equipment bonus for a job, as a fraction (0.25 = +25%). */
   C.facBonus = (id) => Object.keys(FAC[id] || {}).reduce((a, f) => a + (G.state.facilities[f] ? FAC[id][f] : 0), 0) + (C.kitActive() ? D.FIELD_KITS[G.state.fieldKit.type].bonus[id] || 0 : 0);
@@ -404,7 +455,7 @@
     C.news(pre ? D.FIELD_KITS[type].name + ' preordered. It ships at kickoff.' : D.FIELD_KITS[type].name + ' ordered. It arrives in week ' + st.fieldKit.arrives + '.');
     return true;
   };
-  C.actSkill = (id) => (C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
+  C.actSkill = (id) => (id === 'offbot' ? 'mech' : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
     const st = G.state, k = C.actSkill(id);
@@ -459,6 +510,13 @@
             C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : '') + (k.max > 1 ? ' Keep studying it to reach level 2.' : ''));
           } else C.news(k.name + ' reaches level ' + C.lvl(k.id) + ': its effect is now ×' + C.power(k.id) + '.');
         }
+      } else if (id === 'offbot') {
+        const b = C.offBot();
+        b.progress += p;
+        if (b.progress >= C.offBotWork()) {
+          b.stage++; b.progress = 0; b.active = false; st.alloc[id] = 0;
+          C.news('Offseason robot stage ' + b.stage + ' is finished: it\'s ready for ' + D.game(C.offGame()).name + ' events.');
+        }
       } else if (id === 'test') st.robot.rel = Math.min(C.has('checklists') ? 99 : 96, st.robot.rel + p * C.RATE.test);
       else if (id === 'practice') st.practice = Math.min(100, st.practice + p * C.RATE.practice);
       else if (id === 'portfolio') st.awards.portfolio = Math.min(100, st.awards.portfolio + p * C.RATE.portfolio);
@@ -475,7 +533,7 @@
 
   function startEvent(cal) {
     const st = G.state, W = G.World;
-    C.pay(cal.fee);
+    C.pay(C.eventFee(cal));
     let entries;
     let carried = null;
     if (cal.type === 'qual') entries = U.shuffle(st.world.teams).slice(0, 23).map((t) => W.entry(t, st.week));
@@ -492,7 +550,7 @@
     st.event.scouts = C.scouts();
     st.event.calWeek = cal.week;
     if (cal.type === 'regional') st.event.slots = C.region().worlds;
-    C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(cal.fee) + '.');
+    C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) + (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
   }
 
   /** Advance one turn: a month in the offseason, a week in season.
@@ -506,7 +564,7 @@
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)))) carried[id] = st.alloc[id];
+      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active))) carried[id] = st.alloc[id];
     });
     st.alloc = carried;
     const hoursBefore = C.hours();
@@ -520,9 +578,11 @@
       if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are in the Shop: ' + st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
       if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered in the Shop until kickoff: ' + U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) + ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
       const camp = (st.offseason || []).find((o) => o.entered && !o.done && D.OFFSEASON.find((x) => x.id === o.id).month === st.month);
-      if (camp) { startOffseason(camp); out = 'event'; }
+      if (camp && startOffseason(camp) !== false) out = 'event';
       if (st.month >= D.MONTHS.length) {
         st.period = 'season'; st.week = 1; st.kickoff = true;
+        // Summer builds stop at kickoff; a half-built stage is left on the shelf.
+        if (st.offBot && st.offBot.active) { st.offBot.active = false; st.offBot.progress = 0; delete st.alloc.offbot; }
         // Kickoff rush: every team orders at once.
         D.PARTS.forEach((part) => { st.stock[part.id] = Math.floor(D.STOCK_MAX[part.id] / 2); });
         C.pay(300);
@@ -530,6 +590,7 @@
         st.modal = 'kickoff';
         out = 'kickoff';
         if (st.fieldKit) C.news('Your ' + D.FIELD_KITS[st.fieldKit.type].name + ' arrived with the game reveal.');
+        openMentorMarket(st, true);
       }
     } else {
       const next = C.nextEvent();
@@ -546,7 +607,7 @@
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      const left = sub ? C.levelWork(id) - sub.progress : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
+      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
       st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.ceil(left / C.eff(id)));
     });
     C.sanitizeAlloc();
@@ -700,10 +761,12 @@
   /** '' if the team can sign up for an offseason event, otherwise why not. */
   C.offLocked = function (id) {
     const st = G.state, o = (st.offseason || []).find((x) => x.id === id), info = C.offInfo(id);
-    if (!st.lastRobot || !o) return 'No competition robot yet';
+    if (!o) return 'Not this season';
+    if (o.withdrew) return 'Withdrew: robot not ready';
     if (o.done) return 'Played';
     if (o.entered) return 'Registered';
     if (!C.inPre() || st.month >= info.month) return 'Registration closed';
+    if (!C.offRobotPerf() && !C.offBot().active) return 'Needs an offseason robot';
     if (st.team.rep < info.minRep) return 'Needs reputation ' + info.minRep;
     if (st.team.money < info.fee) return 'Not enough money';
     return '';
@@ -718,17 +781,22 @@
   };
   function startOffseason(o) {
     const st = G.state, W = G.World, info = C.offInfo(o.id);
+    if (!C.offRobotPerf()) {
+      o.done = true; o.withdrew = true;
+      C.news('The offseason robot was not finished in time, so the team withdrew from the ' + info.name + '. The entry fee is not refunded.');
+      return false;
+    }
     const byRating = st.world.teams.slice().sort((a, b) => b.rating - a.rating);
     const pool = info.tier === 'elite' ? byRating.slice(0, 15) : info.tier === 'local' ? U.shuffle(byRating.slice(20)).slice(0, 15) : U.shuffle(byRating).slice(0, 15);
     const entries = pool.map((t) => W.entry(t, 20));
     entries.push({ id: 'P', num: st.team.number, name: st.team.name, isPlayer: true });
     st.event = G.Event.create('offseason', info.name, U.shuffle(entries));
     st.event.scouts = C.scouts();
-    st.event.game = st.lastRobot.game;
+    st.event.game = C.offGame();
     st.event.offId = o.id;
     st.hoursMod = -st.students.length * 4; // a weekend away
     C.sanitizeAlloc();
-    C.news('Arrived at the ' + info.name + ' with last season\'s robot.');
+    C.news('Arrived at the ' + info.name + ' with the offseason robot (' + D.game(C.offGame()).name + ').');
   }
 
   /** Queue the congratulations screen shown after a big win. */

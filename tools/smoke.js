@@ -20,7 +20,7 @@ function botWeek() {
   if (!st.fieldKit && st.team.money > 1800) C.buyKit(st.team.money > 4000 ? 'full' : 'half');
   st.alloc = {};
   (st.offseason || []).forEach((o) => { if (st.team.money > 1500) C.enterOffseason(o.id); });
-  if (C.inPre()) { C.startUpgrade('drive'); C.setAlloc('drive', 30); }
+  if (C.inPre()) { if (C.startOffBot()) bump('offbot stage'); if (C.offBot().active) C.setAlloc('offbot', 30); C.startUpgrade('drive'); C.setAlloc('drive', 30); }
   if (st.kickoff) G.Advice.get(); // exercise the build lead's advice
   if (!st.kickoff) { C.setAlloc('fundraise', 18); D.SKILLS.filter((x) => !C.skillLocked(x.id)).slice(0, 2).forEach((x) => C.setAlloc(C.skillKey(x.id), 25)); C.setAlloc('training', 999); return; }
   D.SUBS.forEach((s) => C.startUpgrade(s.id));
