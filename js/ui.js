@@ -155,18 +155,20 @@
   /* ---------- Skills ---------- */
   function skills() {
     const t = C.tree(), study = C.studyHours(), free = C.hours() - C.used();
-    const learned = D.SKILLS.filter((k) => t.done[k.id]).length;
+    const learned = D.SKILLS.filter((k) => C.has(k.id)).length;
+    const levels = D.SKILLS.reduce((a, k) => a + C.lvl(k.id), 0), maxLevels = D.SKILLS.reduce((a, k) => a + k.max, 0);
     const cols = Object.keys(D.BRANCHES).map((b) => '<div class="branch"><h3>' + D.BRANCHES[b] + ' <span class="tag">×' + C.eff(C.skillKey(D.SKILLS.find((k) => k.branch === b).id)).toFixed(2) + '</span></h3>' + D.SKILLS.filter((k) => k.branch === b).map((k) => {
-      const key = C.skillKey(k.id), done = t.done[k.id], lock = C.skillLocked(k.id), prog = t.progress[k.id] || 0, n = G.state.alloc[key] || 0;
-      const eta = n ? Math.ceil((k.hours - prog) / (n * C.eff(key))) : 0;
-      return '<div class="node ' + (done ? 'done' : n ? 'cur' : lock ? 'lock' : '') + (k.req ? ' child' : '') + '"><b>' + k.name + '</b><div class="muted">' + k.desc + '</div>' +
-        (done ? '<span class="tag a">Learned</span>'
-          : '<div class="muted" style="margin-top:6px">' + Math.floor(prog) + ' / ' + k.hours + ' h' + (n ? ' · about ' + eta + ' ' + C.turn() + (eta === 1 ? '' : 's') : '') + '</div>' + bar(prog / k.hours * 100) +
+      const key = C.skillKey(k.id), lv = C.lvl(k.id), done = C.maxed(k.id), lock = C.skillLocked(k.id), prog = t.progress[k.id] || 0, n = G.state.alloc[key] || 0, need = C.skillHours(k.id);
+      const eta = n ? Math.ceil((need - prog) / (n * C.eff(key))) : 0;
+      const lvTxt = k.max > 1 ? '<div class="row spread" style="margin-top:4px"><span class="muted">Level ' + lv + ' / ' + k.max + (lv ? ' · effect ×' + C.power(k.id) : '') + '</span>' + pips(lv, k.max) + '</div>' : '';
+      return '<div class="node ' + (done ? 'done' : n ? 'cur' : lock ? 'lock' : lv ? 'part' : '') + (k.req ? ' child' : '') + '"><b>' + k.name + '</b><div class="muted">' + k.desc + '</div>' + lvTxt +
+        (done ? '<span class="tag a">' + (k.max > 1 ? 'Mastered' : 'Learned') + '</span>'
+          : '<div class="muted" style="margin-top:6px">' + (lv ? 'Level ' + (lv + 1) + ': ' : '') + Math.floor(prog) + ' / ' + need + ' h' + (n ? ' · about ' + eta + ' ' + C.turn() + (eta === 1 ? '' : 's') : '') + '</div>' + bar(prog / need * 100) +
             '<div style="margin-top:8px">' + (lock ? '<span class="tag">' + lock + '</span>' : stepper(key)) + '</div>') + '</div>';
     }).join('') + '</div>').join('');
-    return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>Skill development</h2><span class="muted">' + learned + ' of ' + D.SKILLS.length + ' skills learned. Give hours to any skill that is open, as many at once as you like, in or out of season.</span></div>' +
+    return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>Skill development</h2><span class="muted">' + learned + ' of ' + D.SKILLS.length + ' skills learned, ' + levels + ' of ' + maxLevels + ' levels. Give hours to any skill that is open, as many at once as you like, in or out of season.</span></div>' +
       '<div class="right"><b>' + study + ' h</b> on skills this ' + C.turn() + '<div class="muted">' + free + ' h unassigned</div></div></div>' + hoursBar(false) +
-      '<p class="muted" style="margin-top:10px">Each skill has a standard number of hours. The multiplier beside each branch is your efficiency there: how much of that one of your hours gets done.</p></div>' +
+      '<p class="muted" style="margin-top:10px">Each skill has a standard number of hours. The multiplier beside each branch is your efficiency there: how much of that one of your hours gets done. Most skills have three levels: level 2 makes the effect ×1.5 and level 3 doubles it, but each level takes more hours. Skills that unlock a design concept have one level.</p></div>' +
       '<div class="card c12"><div class="tree">' + cols + '</div></div></div>';
   }
 
@@ -177,14 +179,16 @@
       '<tr><td><b>' + e(s.name) + '</b></td><td>Grade ' + s.grade + (s.grade === 12 ? ' <span class="tag">senior</span>' : '') + '</td>' +
       ['mech', 'soft', 'drive', 'biz'].map((k) => '<td><span class="num">' + Math.round(s[k]) + '</span>' + bar(s[k]) + '</td>').join('') +
       '<td class="right"><select data-c="role" data-v="' + s.id + '"><option value="">-</option>' + C.ROLES.map((r) => '<option value="' + r + '"' + (dt[r] === s.id ? ' selected' : '') + '>' + C.ROLE_NAMES[r] + '</option>').join('') + '</select></td></tr>').join('');
-    const mentors = st.mentors.map((m, i) => '<tr><td><b>' + e(m.name) + '</b><div class="muted">' + D.MENTOR_AREAS[m.area] + '</div></td><td>' + pips(m.skill, 5) + '</td><td class="muted">+' + m.skill * 6 + '%<div>' + U.money(m.cost || 0) + ' / season</div></td><td class="right">' + (st.compass === m.name ? '<span class="tag a">Compass nominee</span> ' : btn('Nominate for Compass', 'nominate', i, { cls: 'small' }) + ' ') + btn('Part ways', 'dismiss', i, { cls: 'small' }) + '</td></tr>').join('');
+    const mentors = st.mentors.map((m, i) => '<tr><td><b>' + e(m.name) + '</b><div class="muted">' + D.MENTOR_AREAS[m.area] + '</div></td><td>' + pips(m.skill, 5) + '</td><td class="muted">+' + m.skill * 6 + '%<div>' + U.money(m.cost || 0) + ' / season</div></td><td class="right">' + (st.compass === m.name ? '<span class="tag a">Compass nominee</span> ' : btn('Nominate for Compass', 'nominate', i, { cls: 'small' }) + ' ') +
+      (dt.coach === 'm:' + m.name ? '<span class="tag a">Drive coach</span> ' + btn('Hand back to a student', 'clearCoach', undefined, { cls: 'small' }) + ' ' : btn('Make drive coach (' + C.mentorCoachSkill(m) + ')', 'coachMentor', i, { cls: 'small' }) + ' ') +
+      btn('Part ways', 'dismiss', i, { cls: 'small' }) + '</td></tr>').join('');
     const full = st.mentors.length >= C.mentorSlots();
     const pool = st.mentorPool.map((m, i) => {
       const why = full ? 'No free mentor slot' : st.team.rep < m.minRep ? 'Needs reputation ' + m.minRep : st.team.money < m.cost ? 'Not enough money' : '';
       return '<tr><td><b>' + e(m.name) + '</b><div class="muted">' + D.MENTOR_AREAS[m.area] + '</div></td><td>' + pips(m.skill, 5) + '</td><td class="right">' + btn('Bring on · ' + U.money(m.cost), 'invite', i, { off: !!why, cls: 'small' }) + (why ? '<div class="muted">' + why + '</div>' : '') + '</td></tr>';
     }).join('');
     return '<div class="grid"><div class="card c12"><h3>Students (' + st.students.length + ') · drive team rating ' + C.driverSkill() + '</h3><div class="scroll"><table><tr><th>Name</th><th>Year</th><th>Mechanical</th><th>Software</th><th>Driving</th><th>Business</th><th class="right">Drive team</th></tr>' + rows + '</table></div>' +
-      '<p class="muted" style="margin-top:8px">The drive team is four students: driver, operator, drive coach and human player. The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits.</p></div>' +
+      '<p class="muted" style="margin-top:8px">The drive team is a driver, operator, drive coach and human player. The drive coach can be an adult mentor instead of a student (use "Make drive coach" under Mentors): a Drive Coach mentor is the best choice, and the student it frees joins the event crew.' + (C.coachMentor() ? ' <b>Drive coach: ' + e(C.coachMentor().name) + ' (mentor, rating ' + C.mentorCoachSkill(C.coachMentor()) + ').</b>' : '') + ' The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits.</p></div>' +
       '<div class="card c6"><h3>Mentors (' + st.mentors.length + ' / ' + C.mentorSlots() + ')</h3>' + (mentors ? '<table>' + mentors + '</table>' : '<p class="muted">No mentors yet. Volunteers speed up work in their area.</p>') + '<p class="muted" style="margin-top:8px">Mentors volunteer their time, but the team covers their travel, training and screening each season, billed when they join and again every offseason. Nominate one for the Compass Award, judged at tournaments on their skill and your outreach record.</p></div>' +
       '<div class="card c6"><h3>Mentors available</h3>' + (pool ? '<table>' + pool + '</table>' : '<p class="muted">Nobody else is available this season.</p>') + '</div></div>';
   }
@@ -418,6 +422,15 @@
   /* ---------- Modals ---------- */
   function modal() {
     const st = G.state;
+    if (st.modal === 'congrats' && st.congrats) {
+      const c = st.congrats, icon = { worldInspire: '🌟', worldChamp: '🏆', inspire: '✨', win: '🏆' }[c.kind] || '🎉';
+      const confetti = Array.from({ length: c.kind === 'worldInspire' || c.kind === 'worldChamp' ? 60 : 30 }, (_, i) =>
+        '<i style="left:' + ((i * 37) % 100) + '%;animation-delay:' + ((i * 0.13) % 2.4).toFixed(2) + 's;background:' + ['#ffd34d', '#ff8a3d', '#46c37b', '#3e7bfa', '#e5484d', '#d6409f'][i % 6] + '"></i>').join('');
+      return '<div class="veil congrats-veil"><div class="confetti">' + confetti + '</div><div class="modal congrats ' + c.kind + '"><div class="congrats-icon">' + icon + '</div><h3>Congratulations, ' + e(st.team.name) + '!</h3>' +
+        '<div class="gamename' + (c.kind === 'worldInspire' || c.kind === 'inspire' ? ' inspire' : '') + '">' + e(c.title) + '</div><div class="muted">' + e(c.event) + '</div>' +
+        '<ul>' + c.lines.map((l) => '<li>' + e(l) + '</li>').join('') + '</ul>' +
+        '<div class="row" style="margin-top:14px;justify-content:center">' + btn('Celebrate and carry on ▶', 'closeCongrats', undefined, { cls: 'primary big' }) + '</div></div></div>';
+    }
     if (st.phase === 'review' && st.review) {
       const r = st.review;
       return '<div class="veil"><div class="modal"><h3>Season ' + st.season + ' review</h3>' + (r.inspire ? '<div class="gamename inspire">🌟 WORLD INSPIRE AWARD 🌟</div><p class="good">The highest honour in the sport. +25 reputation, a $15,000 windfall, every student\'s skills up, all sponsors renew and new ones come calling.</p>' : '') + (r.champion ? '<div class="gamename">🏆 WORLD CHAMPIONS</div>' : r.inspire ? '' : '<h2>' + e(st.team.name) + '</h2>') +
@@ -493,6 +506,9 @@
     dismiss(v) { C.dismiss(+v); },
     pitch(v) { C.pitch(+v); },
     buy(v) { C.buy(v); },
+    closeCongrats() { G.state.modal = null; G.state.congrats = null; },
+    coachMentor(v) { C.setMentorCoach(+v); },
+    clearCoach() { C.clearMentorCoach(); },
     closeKickoff() { G.state.modal = null; UI.tab = 'build'; },
     nextSeason() { C.nextSeason(); UI.tab = 'hq'; },
     plan(v) { const [k, x] = v.split(':'); G.state.plan[k] = x; },

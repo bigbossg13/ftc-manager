@@ -140,3 +140,18 @@ input.hrs { width: 58px; text-align: right; padding: 5px 6px; font-variant-numer
 .node .bar { margin-top: 4px; }
 .help h2 { margin-top: 18px; } .help li { margin: 4px 0; }
 footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(--muted); font-size: 12px; }
+.node.part { border-color: #46c37b88; }
+
+/* Congratulations screen */
+.congrats-veil { overflow: hidden; }
+.modal.congrats { text-align: center; position: relative; z-index: 2; animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+.modal.congrats ul { text-align: left; margin: 14px auto 0; max-width: 460px; }
+.modal.congrats li { margin: 6px 0; }
+.modal.congrats.worldInspire, .modal.congrats.worldChamp { border-width: 2px; border-color: #ffc93c; box-shadow: 0 0 60px rgba(255, 190, 60, .45); }
+.congrats-icon { font-size: 64px; line-height: 1; animation: bounce 1.4s ease-in-out infinite; }
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; opacity: .9; animation: fall 3.2s linear infinite; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .confetti, .congrats-icon, .modal.congrats { animation: none; } .confetti { display: none; } }

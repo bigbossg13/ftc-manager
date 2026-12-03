@@ -104,7 +104,7 @@
     st.research = { current: null, progress: {}, done: {} };
     // An established program has last year's robot to take to offseason events.
     st.lastRobot = diff.veteran ? { game: U.pick(D.SIM).id, perf: { speed: 72, intake: 70, scorer: 70, endgame: 66, auto: 64, rel: 86 } } : null;
-    (diff.skills || []).forEach((id) => { st.research.done[id] = true; });
+    (diff.skills || []).forEach((id) => { st.research.done[id] = 1; });
     D.PARTS.forEach((p) => { st.inventory[p.id] = (D.STARTER_PARTS[p.id] || 0) * (diff.parts || 1); });
     st.world = G.World.create(st.team.number);
     if (st.mode === 'single') {
@@ -127,7 +127,7 @@
   };
   C.stat = function (subId) {
     const s = G.state.robot.subs[subId], c = C.concept(subId);
-    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + (subId === 'software' && C.has('paths') ? 5 : 0));
+    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + (subId === 'software' ? Math.round(5 * C.power('paths')) : 0));
   };
   /* ---------- Parts ---------- */
   /** Parts the next level of a subsystem needs. */
@@ -179,7 +179,7 @@
   C.levelWork = function (subId) {
     const s = G.state.robot.subs[subId];
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
-    const skill = subId === 'software' ? (C.has('vcs') ? 0.15 : 0) : C.has('cad') ? 0.1 : 0;
+    const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad');
     return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill)));
   };
   C.canUpgrade = function (subId) {
@@ -202,11 +202,18 @@
   };
   /* ---------- Skill tree ---------- */
   C.tree = () => { const st = G.state; if (!st.research) st.research = { current: null, progress: {}, done: {} }; return st.research; };
-  C.has = (id) => !!C.tree().done[id];
+  /** Level the team has reached in a skill: 0 if not learned. Old saves stored true for level 1. */
+  C.lvl = (id) => +C.tree().done[id] || 0;
+  C.has = (id) => C.lvl(id) > 0;
+  /** How strong a skill's effect is at the team's level: 0 if not learned, 1 at level 1. */
+  C.power = (id) => (C.has(id) ? D.SKILL_LEVEL_POWER[Math.min(C.lvl(id), D.SKILL_LEVEL_POWER.length) - 1] : 0);
+  C.maxed = (id) => C.lvl(id) >= D.skill(id).max;
+  /** Hours the next level of a skill takes. */
+  C.skillHours = (id) => Math.round(D.skill(id).hours * D.SKILL_LEVEL_COST[Math.min(C.lvl(id), D.SKILL_LEVEL_COST.length - 1)]);
   /** '' if a skill can be studied now, otherwise why not. */
   C.skillLocked = function (id) {
     const k = D.skill(id);
-    if (C.has(id)) return 'Learned';
+    if (C.maxed(id)) return k.max > 1 ? 'Mastered' : 'Learned';
     if (k.req && !C.has(k.req)) return 'Needs ' + D.skill(k.req).name;
     return '';
   };
@@ -226,12 +233,16 @@
   };
   C.driverSkill = function () {
     const st = G.state, dt = st.driveTeam;
-    const val = (role) => { const s = st.students.find((x) => x.id === dt[role]); return s ? s.drive : 10; };
+    const val = (role) => {
+      const m = C.coachMentor();
+      if (role === 'coach' && m) return C.mentorCoachSkill(m);
+      const s = st.students.find((x) => x.id === dt[role]); return s ? s.drive : 10;
+    };
     const skill = val('driver') * 0.5 + val('operator') * 0.25 + val('coach') * 0.15 + val('human') * 0.1;
-    return Math.round(U.clamp(0.45 * skill + 0.45 * st.practice + 40 * C.mentorBonus('drive') + 5 + (C.has('assist') ? 6 : 0) + (C.has('strategy') ? 5 : 0), 5, 100));
+    return Math.round(U.clamp(0.45 * skill + 0.45 * st.practice + 40 * C.mentorBonus('drive') + 5 + 6 * C.power('assist') + 5 * C.power('strategy'), 5, 100));
   };
   /* ---------- Event crew: students not on the drive team scout or work the pit ---------- */
-  C.crewPool = () => Math.max(0, G.state.students.length - C.ROLES.length);
+  C.crewPool = () => Math.max(0, G.state.students.length - C.ROLES.length + (C.coachMentor() ? 1 : 0));
   /** Scouts in the stands; the rest of the crew stays in the pit. */
   C.scouts = function () { const st = G.state, pool = C.crewPool(); return U.clamp(st.scouts == null ? Math.ceil(pool / 2) : st.scouts, 0, pool); };
   C.eventScouts = () => { const ev = G.state.event; return ev && ev.scouts != null ? U.clamp(ev.scouts, 0, C.crewPool()) : C.scouts(); };
@@ -243,7 +254,7 @@
     return true;
   };
   /** Scouting accuracy, 0-100: more scouts and the Match Scouting skill see more clearly. */
-  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + (C.has('scouting') ? 25 : 0), 0, 100);
+  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting'), 0, 100);
   /** Reliability gained at an event from students keeping the robot running. */
   C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5);
 
@@ -260,13 +271,33 @@
   C.setRole = function (studentId, role) {
     const dt = G.state.driveTeam;
     const old = C.ROLES.find((r) => dt[r] === studentId);
-    if (old) dt[old] = role ? dt[role] : null;
+    // A mentor can only be the drive coach: never swap one into a student's old role.
+    if (old) dt[old] = role && !C.isMentorRef(dt[role]) ? dt[role] : null;
     if (role) dt[role] = studentId;
+    if (old && !dt[old]) C.autoDriveTeam();
   };
+  /* The drive coach may be an adult mentor instead of a student: driveTeam.coach is then 'm:<name>'. */
+  C.isMentorRef = (ref) => typeof ref === 'string' && ref.indexOf('m:') === 0;
+  C.coachMentor = function () {
+    const ref = G.state.driveTeam.coach;
+    return C.isMentorRef(ref) ? G.state.mentors.find((m) => m.name === ref.slice(2)) || null : null;
+  };
+  /** A drive coach mentor's rating: a Drive Coach specialist is far better than another kind of mentor. */
+  C.mentorCoachSkill = (m) => (m.area === 'drive' ? 40 + m.skill * 12 : 25 + m.skill * 7);
+  C.setMentorCoach = function (i) {
+    const m = G.state.mentors[i];
+    if (!m) return false;
+    G.state.driveTeam.coach = 'm:' + m.name;
+    C.news(m.name + ' takes over as drive coach. The student who held the role joins the event crew.');
+    return true;
+  };
+  /** Hand the drive coach role back to the best free student. */
+  C.clearMentorCoach = function () { if (C.isMentorRef(G.state.driveTeam.coach)) { G.state.driveTeam.coach = null; C.autoDriveTeam(); } };
   C.autoDriveTeam = function () {
     const st = G.state, dt = st.driveTeam, by = st.students.slice().sort((a, b) => b.drive - a.drive);
     C.ROLES.forEach((role) => {
       if (st.students.some((s) => s.id === dt[role])) return;
+      if (role === 'coach' && C.coachMentor()) return;
       const free = by.find((s) => !C.ROLES.some((r) => dt[r] === s.id));
       dt[role] = free ? free.id : null;
     });
@@ -351,7 +382,7 @@
     const st = G.state, k = C.actSkill(id);
     const fac = C.facBonus(id);
     const skill = k ? C.skillAvg(k) : 50;
-    const boost = D.SKILL_EFF[id] && C.has(D.SKILL_EFF[id][0]) ? D.SKILL_EFF[id][1] : 0;
+    const boost = D.SKILL_EFF[id] ? D.SKILL_EFF[id][1] * C.power(D.SKILL_EFF[id][0]) : 0;
     return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) : 0)) * (1 + fac) * (1 + boost) * (0.7 + 0.3 * st.morale / 100);
   };
   /** What one hour of each side activity produces. */
@@ -381,7 +412,7 @@
         if (sub.progress >= C.levelWork(id)) {
           const c = C.concept(id), key = id + ':' + sub.concept;
           sub.level++; sub.progress = 0; sub.active = false; st.alloc[id] = 0;
-          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * (C.has('fab') ? 0.6 : 1));
+          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * (1 - 0.4 * C.power('fab')));
           st.practice = Math.max(0, st.practice - 2);
           st.knowledge[key] = Math.max(st.knowledge[key] || 0, sub.level);
           C.news(D.sub(id).name + ' upgraded to level ' + sub.level + ' (' + C.conceptName(id) + ').');
@@ -389,11 +420,14 @@
       } else if (C.skillOf(id)) {
         const t = C.tree(), k = C.skillOf(id);
         t.progress[k.id] = (t.progress[k.id] || 0) + p;
-        if (t.progress[k.id] >= k.hours) {
-          t.done[k.id] = true; st.alloc[id] = 0;
-          const next = D.SKILLS.filter((x) => x.req === k.id).map((x) => x.name);
-          C.news('The team has learned ' + k.name + '. ' + k.desc);
-          C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : ''));
+        if (t.progress[k.id] >= C.skillHours(k.id)) {
+          const first = !C.has(k.id);
+          t.done[k.id] = C.lvl(k.id) + 1; t.progress[k.id] = 0; st.alloc[id] = 0;
+          if (first) {
+            const next = D.SKILLS.filter((x) => x.req === k.id).map((x) => x.name);
+            C.news('The team has learned ' + k.name + '. ' + k.desc);
+            C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : '') + (k.max > 1 ? ' Keep studying it to reach level 2.' : ''));
+          } else C.news(k.name + ' reaches level ' + C.lvl(k.id) + ': its effect is now ×' + C.power(k.id) + '.');
         }
       } else if (id === 'test') st.robot.rel = Math.min(C.has('checklists') ? 99 : 96, st.robot.rel + p * C.RATE.test);
       else if (id === 'practice') st.practice = Math.min(100, st.practice + p * C.RATE.practice);
@@ -441,7 +475,7 @@
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.has(skill.id)))) carried[id] = st.alloc[id];
+      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)))) carried[id] = st.alloc[id];
     });
     st.alloc = carried;
     const hoursBefore = C.hours();
@@ -481,7 +515,7 @@
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      const left = sub ? C.levelWork(id) - sub.progress : skill.hours - (C.tree().progress[skill.id] || 0);
+      const left = sub ? C.levelWork(id) - sub.progress : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
       st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.ceil(left / C.eff(id)));
     });
     C.sanitizeAlloc();
@@ -587,6 +621,8 @@
     C.news('Arrived at the ' + info.name + ' with last season\'s robot.');
   }
 
+  /** Queue the congratulations screen shown after a big win. */
+  function congrats(c) { G.state.congrats = c; G.state.modal = 'congrats'; }
   C.finishEvent = function () {
     const st = G.state, ev = st.event, s = ev.summary;
     if (ev.type === 'offseason') {
@@ -596,7 +632,10 @@
       st.morale = U.clamp(st.morale + 3 + rep * 2, 5, 100);
       st.practice = Math.min(100, st.practice + 8);
       C.ROLES.forEach((r) => { const d = st.students.find((x) => x.id === st.driveTeam[r]); if (d) d.drive = Math.min(100, d.drive + 3); });
-      if (s.result === 'Winning Alliance') st.banners.push({ season: st.season, text: 'Offseason Champion', sub: ev.name });
+      if (s.result === 'Winning Alliance') {
+        st.banners.push({ season: st.season, text: 'Offseason Champion', sub: ev.name });
+        congrats({ kind: 'win', title: 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' + ev.name + '.', 'A new banner hangs on the Season screen and the drive team comes home sharper.'] });
+      }
       o.done = true; o.summary = s;
       C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + '. The drive team comes home sharper.');
       st.event = null;
@@ -644,6 +683,23 @@
         C.news('Qualified for the ' + (first ? 'Regional Championship' : 'World Championship') + '! Supporters chip in ' + U.money(gift) + '.');
       }
     }
+    const partners = s.seed > 0 ? (ev.alliances[s.seed - 1] || []).filter((id) => id !== 'P').map((id) => { const t = G.Event.team(ev, id); return t.num + ' ' + t.name; }) : [];
+    if (worldInspire) {
+      congrats({ kind: 'worldInspire', title: 'World Inspire Award', event: ev.name, lines: [
+        'The judges name ' + st.team.name + ' the best all-round team in the world.',
+        '+25 reputation and ' + U.money(15000) + ' from new backers.', 'Morale is at 100 and every student\'s skills go up by 8.',
+        'Next season every sponsor renews, new ones come calling and extra recruits join.'].concat(s.result === 'Winning Alliance' ? ['And you won the whole thing: WORLD CHAMPIONS!'] : []) });
+    } else if (s.result === 'Winning Alliance' || s.awards.includes('Inspire Award')) {
+      const won = s.result === 'Winning Alliance', insp = s.awards.includes('Inspire Award');
+      const lines = [];
+      if (won) lines.push(ev.type === 'worlds' ? 'Your alliance won the World Championship!' : 'Your alliance won the ' + ev.name + (partners.length ? ' with ' + partners.join(' and ') : '') + '.');
+      if (insp) lines.push('The judges gave you the Inspire Award, the top honour at the event.');
+      if (s.awards.length > (insp ? 1 : 0)) lines.push('Awards: ' + s.awards.join(', ') + '.');
+      lines.push('Reputation +' + Math.round(rep * mult) + '. A new banner hangs on the Season screen.');
+      if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' + (first ? 'Regional' : 'World') + ' Championship!');
+      congrats({ kind: ev.type === 'worlds' && won ? 'worldChamp' : insp ? 'inspire' : 'win',
+        title: ev.type === 'worlds' && won ? 'World Champions!' : won && insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
+    }
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;
     C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + (s.awards.length ? ', ' + s.awards.join(' + ') : '') + '.');
@@ -651,7 +707,7 @@
   };
 
   /* ---------- Finance & people ---------- */
-  C.pitchChance = (o) => U.clamp(0.55 + (G.state.team.rep - o.minRep) / 35 + (C.skillAvg('biz') - 30) / 250 + (C.has('deck') ? 0.15 : 0), 0.05, 0.95);
+  C.pitchChance = (o) => U.clamp(0.55 + (G.state.team.rep - o.minRep) / 35 + (C.skillAvg('biz') - 30) / 250 + 0.15 * C.power('deck'), 0.05, 0.95);
   C.pitch = function (i) {
     const st = G.state, o = st.offers[i];
     if (!o || st.pitched) return null;
@@ -680,7 +736,11 @@
     C.news(m.name + ' joins as a ' + D.MENTOR_AREAS[m.area] + ' mentor. Expenses for the season: ' + U.money(m.cost) + '.');
     return true;
   };
-  C.dismiss = function (i) { const m = G.state.mentors.splice(i, 1)[0]; if (m && G.state.compass === m.name) G.state.compass = null; };
+  C.dismiss = function (i) {
+    const st = G.state, m = st.mentors.splice(i, 1)[0];
+    if (m && st.compass === m.name) st.compass = null;
+    if (m && st.driveTeam.coach === 'm:' + m.name) { st.driveTeam.coach = null; C.autoDriveTeam(); }
+  };
   /** One mentor per season can be put forward for the Compass Award. */
   C.nominate = function (i) { const m = G.state.mentors[i]; if (m) G.state.compass = m.name; };
   C.vendorOpen = () => !C.inPre() || G.state.month >= D.VENDOR_MONTH;

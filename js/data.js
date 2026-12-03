@@ -254,17 +254,19 @@
 
   /* ---- Skill tree: team know-how, studied with hours like any other job, in or
      out of season, several at once if you like. Each skill needs the one named
-     in req first. Skills are kept for good. ---- */
-  const sk = (id, branch, name, hours, req, desc) => ({ id, branch, name, hours, req, desc });
+     in req first (at level 1). Skills are kept for good. Most skills can be
+     studied up to SKILL_MAX levels: each level costs more hours and makes the
+     effect stronger. Skills that only unlock a design concept have one level. ---- */
+  const sk = (id, branch, name, hours, req, desc, max) => ({ id, branch, name, hours, req, desc, max: max || 3 });
   D.BRANCHES = { mech: 'Mechanical', soft: 'Software', drive: 'Drive Team & Pit', biz: 'Business' };
   D.SKILLS = [
     sk('cad', 'mech', 'CAD & Design Reviews', 40, null, 'Mechanical projects take 10% fewer hours.'),
     sk('fab', 'mech', 'Custom Fabrication', 60, 'cad', 'Upgrades knock reliability down 40% less.'),
-    sk('swerve', 'mech', 'Swerve Drive Design', 90, 'fab', 'Unlocks the Coaxial Swerve drivetrain.'),
-    sk('mechs', 'mech', 'Advanced Mechanisms', 90, 'fab', 'Unlocks the advanced intake, scoring and endgame concepts.'),
+    sk('swerve', 'mech', 'Swerve Drive Design', 90, 'fab', 'Unlocks the Coaxial Swerve drivetrain.', 1),
+    sk('mechs', 'mech', 'Advanced Mechanisms', 90, 'fab', 'Unlocks the advanced intake, scoring and endgame concepts.', 1),
     sk('vcs', 'soft', 'Version Control & Code Reviews', 30, null, 'Software projects take 15% fewer hours.'),
     sk('paths', 'soft', 'Path Following', 60, 'vcs', '+5 Auto once software is started.'),
-    sk('vision', 'soft', 'Computer Vision', 90, 'paths', 'Unlocks the Vision + Dead Wheels software concept.'),
+    sk('vision', 'soft', 'Computer Vision', 90, 'paths', 'Unlocks the Vision + Dead Wheels software concept.', 1),
     sk('assist', 'soft', 'Driver-Assist Automation', 80, 'paths', '+6 drive team rating.'),
     sk('drills', 'drive', 'Structured Drive Practice', 30, null, 'Driver practice is 25% more effective.'),
     sk('checklists', 'drive', 'Pit Crew Checklists', 50, 'drills', 'Test & Tune is 25% more effective and reliability can reach 99.'),
@@ -276,6 +278,9 @@
     sk('judging', 'biz', 'Portfolio & Judging Prep', 60, 'brand', 'Portfolio work is 30% more effective.'),
   ];
   D.skill = (id) => D.SKILLS.find((x) => x.id === id);
+  /* Level n of a skill costs hours × LEVEL_COST[n - 1]; its effect is × LEVEL_POWER[n - 1]. */
+  D.SKILL_LEVEL_COST = [1, 1.75, 2.5];
+  D.SKILL_LEVEL_POWER = [1, 1.5, 2];
   /* Design concepts that need a skill before the team can build them. */
   D.CONCEPT_REQ = { swerve: 'swerve', active: 'mechs', s3: 'mechs', fast: 'mechs', vision: 'vision' };
   /* Skills that make an activity's hours go further. */
