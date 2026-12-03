@@ -375,13 +375,27 @@
     }).join('');
     const grade = (r) => (r >= 78 ? 'A+' : r >= 66 ? 'A' : r >= 54 ? 'B' : r >= 42 ? 'C' : r >= 30 ? 'D' : 'E');
     const rivals = st.world.teams.slice().sort((a, b) => b.rating - a.rating).slice(0, 20).map((t) => '<tr><td>' + tname(t) + '</td><td>' + grade(t.rating) + '</td><td>' + (t.qr ? '<span class="tag a">Regional</span>' : '') + '</td></tr>').join('');
-    const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' + h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') + (h.inspire ? ' 🌟 World Inspire' : '') + '</td><td>' + (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
+    const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' + h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') + (h.inspire ? ' 🌟 World Inspire' : '') + (h.coachCompass ? ' 🧭 Coach Compass' : '') + '</td><td>' + (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
     return '<div class="grid"><div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar' + (C.region().id === 'home' ? '' : ' · ' + C.region().name + ' (' + (C.region().format === 'league' ? 'league' : 'qualifiers') + ', ' + C.region().worlds + ' Worlds spots)') + '</h3><div class="timeline"><div class="' + (st.kickoff ? '' : 'next') + '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') + '</div></div>' + cal + '</div></div>' +
       '<div class="card c7"><h3>The game</h3>' + (st.kickoff ? '<h2>' + D.game(st.game).name + '</h2>' + gameInfo(D.game(st.game)) : '<p class="muted">Revealed at kickoff.</p>') + '</div>' +
       '<div class="card c5"><h3>Top programs in ' + (C.region().id === 'home' ? 'your region' : C.region().name) + '</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>' +
       offCard() +
-      '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? '<div class="banners">' + st.banners.map((b) => '<div class="banner' + (b.epic ? ' epic' : '') + (b.compass ? ' compass' : '') + '">' + (b.compass ? '<i class="banner-icon">🧭</i>' : '') + '<b>' + b.text + '</b>' + (b.who ? '<span class="who">' + b.who + '</span>' : '') + '<span>' + b.sub + '</span><span>Season ' + b.season + '</span></div>').join('') + '</div>' : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' +
+      '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' +
       (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : '') + '</div>';
+  }
+
+  /** The banner wall, one row per season, newest first. */
+  function bannerWall() {
+    const st = G.state, seasons = [];
+    st.banners.forEach((b) => { if (!seasons.includes(b.season)) seasons.push(b.season); });
+    const banner = (b) => '<div class="banner' + (b.epic ? ' epic' : '') + (b.compass ? ' compass' : '') + (b.community ? ' community' : '') + '">' +
+      (b.compass ? '<i class="banner-icon">🧭</i>' : b.community ? '<i class="banner-icon">🏘️</i>' : '') + '<b>' + e(b.text) + '</b>' + (b.who ? '<span class="who">' + e(b.who) + '</span>' : '') + '<span>' + e(b.sub) + '</span></div>';
+    return seasons.sort((a, b) => b - a).map((n) => {
+      const h = n === st.season ? { year: st.year, game: st.game } : st.history.find((x) => x.season === n) || {};
+      const list = st.banners.filter((b) => b.season === n);
+      return '<div class="banner-season"><div class="banner-season-head"><b>Season ' + n + '</b>' + (h.year ? ' · ' + C.yearLabel(h.year) : '') + (h.game && (n !== st.season || st.kickoff) ? ' · ' + D.game(h.game).name : '') +
+        '<span class="muted"> · ' + list.length + ' banner' + (list.length === 1 ? '' : 's') + '</span></div><div class="banners">' + list.map(banner).join('') + '</div></div>';
+    }).join('');
   }
 
   /* ---------- Event ---------- */
@@ -496,22 +510,35 @@
       '<h2>Save</h2><p>The game autosaves in this browser after every action.</p><div class="row">' + btn('Delete save and return to menu', 'wipe') + '</div></div>';
   }
 
+  /** An event's awards, naming who a Compass Award went to. */
+  const awardNames = (s) => s.awards.map((a) => (a === 'Compass Award' && s.coachCompass ? 'Compass Award (Head Coach)' : a === 'Compass Award' && s.compassMentor ? 'Compass Award (' + e(s.compassMentor) + ')' : a));
+  /** The moments the students made happen, for the season review. */
+  function reviewHighlights(r) {
+    const out = [];
+    if (r.coachCompass) out.push('<div class="highlight compass">🧭 <b>Your students secretly nominated you for the Compass Award, and you won it</b> at the ' + e(r.coachCompass) + '.</div>');
+    (r.mentorCompass || []).forEach((x) => out.push('<div class="highlight compass">🧭 <b>' + e(x.name) + '</b> won the Compass Award at the ' + e(x.event) + '.</div>'));
+    if (r.community) out.push('<div class="highlight community">🏘️ The students entered the team for the town\'s <b>Community Spirit Award</b> on their own, and won it.</div>');
+    if (r.gift) out.push('<div class="highlight gift">🎁 <b>A parting gift.</b> ' + e(r.gift.text) + ', with a note: <i>' + e(r.gift.note) + '</i></div>');
+    return out.join('');
+  }
+
   /* ---------- Modals ---------- */
   function modal() {
     const st = G.state;
     if (st.modal === 'congrats' && st.congrats) {
-      const c = st.congrats, icon = { worldInspire: '🌟', worldChamp: '🏆', inspire: '✨', win: '🏆', compass: '🧭' }[c.kind] || '🎉';
+      const c = st.congrats, icon = { worldInspire: '🌟', worldChamp: '🏆', inspire: '✨', win: '🏆', compass: '🧭', community: '🏘️' }[c.kind] || '🎉';
       const confetti = Array.from({ length: c.kind === 'worldInspire' || c.kind === 'worldChamp' ? 60 : 30 }, (_, i) =>
         '<i style="left:' + ((i * 37) % 100) + '%;animation-delay:' + ((i * 0.13) % 2.4).toFixed(2) + 's;background:' + ['#ffd34d', '#ff8a3d', '#46c37b', '#3e7bfa', '#e5484d', '#d6409f'][i % 6] + '"></i>').join('');
       return '<div class="veil congrats-veil"><div class="confetti">' + confetti + '</div><div class="modal congrats ' + c.kind + '"><div class="congrats-icon">' + icon + '</div><h3>' + (c.hello ? e(c.hello) : 'Congratulations, ' + e(st.team.name) + '!') + '</h3>' +
-        '<div class="gamename' + (c.kind === 'worldInspire' || c.kind === 'inspire' ? ' inspire' : c.kind === 'compass' ? ' compass' : '') + '">' + e(c.title) + '</div><div class="muted">' + e(c.event) + '</div>' +
+        '<div class="gamename' + (c.kind === 'worldInspire' || c.kind === 'inspire' ? ' inspire' : c.kind === 'compass' ? ' compass' : c.kind === 'community' ? ' community' : '') + '">' + e(c.title) + '</div><div class="muted">' + e(c.event) + '</div>' +
         '<ul>' + c.lines.map((l) => '<li>' + e(l) + '</li>').join('') + '</ul>' +
         '<div class="row" style="margin-top:14px;justify-content:center">' + btn('Celebrate and carry on ▶', 'closeCongrats', undefined, { cls: 'primary big' }) + '</div></div></div>';
     }
     if (st.phase === 'review' && st.review) {
       const r = st.review;
       return '<div class="veil"><div class="modal"><h3>Season ' + st.season + ' review</h3>' + (r.inspire ? '<div class="gamename inspire">🌟 WORLD INSPIRE AWARD 🌟</div><p class="good">The highest honour in the sport. +25 reputation, a $15,000 windfall, every student\'s skills up, all sponsors renew and new ones come calling.</p>' : '') + (r.champion ? '<div class="gamename">🏆 WORLD CHAMPIONS</div>' : r.inspire ? '' : '<h2>' + e(st.team.name) + '</h2>') +
-        '<table>' + (r.events.length ? r.events.map((x) => '<tr><td>' + x.name + '</td><td class="right">Rank ' + x.s.rank + '/' + x.s.of + ' · ' + x.s.result + (x.s.awards.length ? ' · ' + x.s.awards.join(', ') : '') + '</td></tr>').join('') : '<tr><td>No events played</td></tr>') + '</table>' +
+        '<table>' + (r.events.length ? r.events.map((x) => '<tr><td>' + x.name + '</td><td class="right">Rank ' + x.s.rank + '/' + x.s.of + ' · ' + x.s.result + (x.s.awards.length ? ' · ' + awardNames(x.s).join(', ') : '') + '</td></tr>').join('') : '<tr><td>No events played</td></tr>') + '</table>' +
+        reviewHighlights(r) +
         '<p style="margin-top:12px"><b>Goal:</b> ' + r.goal + ' — ' + (r.met ? '<span class="good">met. Grant of ' + U.money(r.grant) + ', reputation +' + r.rep + '.</span>' : '<span class="bad">missed. Reputation ' + r.rep + '.</span>') + '</p>' +
         '<p>Income ' + U.money(r.income) + ' · Spent ' + U.money(r.spent) + '</p>' +
         '<p>' + (r.graduating.length ? 'Graduating: ' + r.graduating.map(e).join(', ') + '.' : 'Nobody graduates this year.') + '</p>' +

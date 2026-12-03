@@ -171,6 +171,7 @@
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
       coachCompass: forCoach && ev.awards.some((a) => a.id === 'P' && a.name === 'Compass Award'),
+      compassMentor: !forCoach && nominee ? nominee.name : null,
     };
   }
 
