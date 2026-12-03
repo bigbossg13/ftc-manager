@@ -885,7 +885,7 @@
   function startEvent(cal) {
     const st = G.state, W = G.World;
     C.pay(C.eventFee(cal));
-    let entries;
+    let entries, other = null;
     let carried = null;
     if (cal.type === 'qual') entries = U.shuffle(st.world.teams).slice(0, 23).map((t) => W.entry(t, st.week));
     else if (cal.type === 'meet' || cal.type === 'league') {
@@ -895,9 +895,16 @@
     else if (cal.type === 'regional') {
       const sorted = st.world.teams.slice().sort((a, b) => (b.qr ? 1000 : 0) + b.rating - (a.qr ? 1000 : 0) - a.rating);
       entries = sorted.slice(0, 31).map((t) => W.entry(t, st.week));
-    } else entries = W.elite(39, C.region().name).map((t) => W.entry(t, st.week));
+    } else {
+      // The World Championship runs as two divisions (game manual 13.7); the team plays in one, the other is simulated.
+      const used = {}, div = U.shuffle(D.WORLDS_DIVISIONS.slice());
+      entries = W.elite(D.WORLDS_DIVISION_SIZE - 1, C.region().name, 'w', used).map((t) => W.entry(t, st.week));
+      other = G.Event.create('worlds', cal.name, U.shuffle(W.elite(D.WORLDS_DIVISION_SIZE, C.region().name, 'f', used).map((t) => W.entry(t, st.week))));
+      Object.assign(other, { division: div[1], noAwards: true });
+    }
     entries.push({ id: 'P', num: st.team.number, name: st.team.name, isPlayer: true });
     st.event = G.Event.create(cal.type, cal.name, U.shuffle(entries), carried);
+    if (other) Object.assign(st.event, { division: other.division === D.WORLDS_DIVISIONS[0] ? D.WORLDS_DIVISIONS[1] : D.WORLDS_DIVISIONS[0], other });
     st.event.scouts = C.scouts();
     st.event.calWeek = cal.week;
     if (cal.type === 'regional') { st.event.slots = C.region().worlds; st.event.premierSlots = C.premierSlots(); }
@@ -1280,7 +1287,13 @@
       else if (a === 'Compass Award' && s.compassMentor) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: s.compassMentor, compass: true });
       else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
     });
-    let rep = { 'Winning Alliance': 4, Finalist: 3, '3rd place': 2, '4th place': 1.5, 'Tied 5th': 1, 'Tied 7th': 0.7 }[s.result] || 0;
+    const PLACE_REP = { 'Winning Alliance': 4, Finalist: 3, '3rd place': 2, '4th place': 1.5, 'Tied 5th': 1, 'Tied 7th': 0.7 };
+    // A place inside one division at Worlds counts a little less than the same place overall.
+    let rep = PLACE_REP[s.result] || (s.result.indexOf('Division ') === 0 ? 0.8 * (PLACE_REP[s.result.slice(9)] || 0) : 0);
+    if (s.divisionWin) {
+      st.banners.push({ season: st.season, text: s.division + ' Division Winner', sub: ev.name });
+      C.news('Your alliance won the ' + s.division + ' Division at the ' + ev.name + ' and played in the finals' + (s.result === 'Winning Alliance' ? '.' : ', losing to the other division\'s winners.'));
+    }
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
     C.rep(rep * mult);
@@ -1324,6 +1337,7 @@
       congrats({ kind: ev.type === 'worlds' && won ? 'worldChamp' : insp ? 'inspire' : 'win',
         title: ev.type === 'worlds' && won ? 'World Champions!' : won && insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
     }
+    if (s.divisionWin && s.result !== 'Winning Alliance' && !worldInspire) congrats({ kind: 'win', title: s.division + ' Division Winners!', event: ev.name, lines: ['Your alliance won the ' + s.division + ' Division' + (partners.length ? ' with ' + partners.join(' and ') : '') + ' and reached the finals of the World Championship.', 'The other division\'s winners took the title this time, but a Division Winner banner hangs on the Season screen.'] });
     if (s.coachCompass) {
       // The secret is out: the students nominated you.
       st.flags.coachCompass = true;

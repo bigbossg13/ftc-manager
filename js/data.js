@@ -304,6 +304,9 @@
     { id: 'invitational', month: 2, name: 'Midsummer Invitational', tier: 'elite', fee: 250, minRep: 40, desc: 'The region\'s strongest programs, by invitation.' },
     { id: 'classic', month: 3, name: 'Preseason Classic', tier: 'open', fee: 120, minRep: 0, desc: 'An open tournament to close out the summer.' },
   ];
+  /* ---- World Championship: two divisions of this many teams; the division winners meet in the finals. ---- */
+  D.WORLDS_DIVISIONS = ['Edison', 'Franklin'];
+  D.WORLDS_DIVISION_SIZE = 32;
   /* ---- Premier Events: summer capstone events, by invitation from a Regional
      Championship. A team that earns one picks a single Premier Event, held the
      following June or July and played with last season's robot. A team that

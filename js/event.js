@@ -41,9 +41,12 @@
     return ev;
   };
 
-  E.team = (ev, id) => ev.teams.find((t) => t.id === id);
+  /** A team at this event; at a two-division event, possibly one from the other division. */
+  E.team = (ev, id) => ev.teams.find((t) => t.id === id) || (ev.other ? ev.other.teams.find((t) => t.id === id) : undefined);
   E.hasPlayer = (m) => m.red.concat(m.blue).includes('P');
-  E.avg = (ev, id) => { const s = ev.stats[id]; return s.n ? s.contrib / s.n : 0; };
+  /** A team's record at this event (for the other division's teams at Worlds, their division's record). */
+  E.stats = (ev, id) => ev.stats[id] || (ev.other && ev.other.stats[id]) || { w: 0, l: 0, t: 0, rp: 0, pf: 0, n: 0, contrib: 0 };
+  E.avg = (ev, id) => { const s = E.stats(ev, id); return s.n ? s.contrib / s.n : 0; };
 
   function entry(ev, id, plan, m) {
     const t = E.team(ev, id);
@@ -69,9 +72,17 @@
         if (mine > theirs) { s.w++; s.rp += 2; } else if (mine < theirs) s.l++; else { s.t++; s.rp += 1; }
       }));
       ev.mi++;
+    } else if (m.grand) {
+      const g = ev.grand;
+      g.played.push({ label: m.label, r: res.r, b: res.b });
+      if (res.winner !== 0 && res.winner !== 1) { ev.feed.push(m.label + ': tie, ' + res.r + '-' + res.b + '. The match is replayed.'); return; }
+      const win = res.winner === 0 ? 0 : 1, lose = 1 - win;
+      g.losses[lose]++;
+      ev.feed.push(m.label + ': the ' + g.div[win] + ' winners beat the ' + g.div[lose] + ' winners, ' + Math.max(res.r, res.b) + '-' + Math.min(res.r, res.b));
+      if (g.losses[lose] >= 2) { g.champ = win; ev.feed.push('The ' + g.div[win] + ' Division alliance wins the ' + ev.name + '!'); }
     } else {
       const b = ev.bracket, red = m.ra, blue = m.ba;
-      b.played.push({ label: m.label, red, blue, r: res.r, b: res.b });
+      b.played.push({ label: m.label, red, blue, r: res.r, b: res.b, fin: m.bi < 0 });
       // A tie is replayed until there is a winner.
       if (res.winner !== 0 && res.winner !== 1) { ev.feed.push(m.label + ': tie, ' + res.r + '-' + res.b + '. The match is replayed.'); return; }
       const win = res.winner === 0 ? red : blue, lose = res.winner === 0 ? blue : red;
@@ -88,7 +99,7 @@
   /** What your scouts believe about a team: the truth blurred by how good the
       scouting is and how few matches they have watched. null if unseen. */
   E.scout = function (ev, id) {
-    const t = E.team(ev, id), here = ev.stats[id].n, before = E.scoutedBefore(id), n = here + before * 0.5;
+    const t = E.team(ev, id), here = E.stats(ev, id).n, before = E.scoutedBefore(id), n = here + before * 0.5;
     if (!n) return null;
     const p = t.isPlayer ? G.Career.playerPerf() : t.perf;
     const acc = G.Career.scoutAccuracy(ev.scouts);
@@ -188,8 +199,8 @@
     }
     // Finals: the upper-bracket winner (no losses) on red against the lower-bracket winner, until one has lost twice.
     const alive = b.alliances.map((_, i) => i).filter((i) => b.losses[i] < 2).sort((x, y) => b.losses[x] - b.losses[y] || x - y);
-    const n = b.played.filter((p) => p.label.indexOf('Finals') === 0).length + 1;
-    return { bi: -1, ra: alive[0], ba: alive[1], label: 'Finals ' + n };
+    const n = b.played.filter((p) => p.fin).length + 1;
+    return { bi: -1, ra: alive[0], ba: alive[1], label: (ev.division ? ev.division + ' Division finals ' : 'Finals ') + n };
   }
   /** Where an alliance finished in the playoffs. */
   E.place = (ev, i) => (ev.bracket && ev.bracket.place[i]) || '';
@@ -200,16 +211,18 @@
     // An alum on the panel sits out your interview, but the judges know your story.
     const val = (id, k) => { const t = E.team(ev, id); return t.isPlayer ? Math.min(100, P[k === 'port' ? 'portfolio' : 'outreach'] + (ev.alumJudge ? 4 : 0)) : t[k]; };
     const robot = (id) => { const p = E.team(ev, id).isPlayer ? G.Career.playerPerf() : E.team(ev, id).perf; return (p.speed + p.intake + p.scorer + p.endgame + p.auto + p.rel) / 6; };
+    // Awards are judged across the whole event: at a two-division event, both divisions (manual T702).
+    const pool = order.map((id, i) => [id, i / n]).concat(ev.other ? E.rankings(ev.other).map((id, i, a) => [id, i / a.length]) : []);
     const give = (name, fn) => {
       let best = null, bv = -1;
-      order.forEach((id, i) => { if (done.includes(id)) return; const v = fn(id, i) + G.rand() * 6; if (v > bv) { bv = v; best = id; } });
+      pool.forEach(([id, f]) => { if (done.includes(id)) return; const v = fn(id, f) + G.rand() * 6; if (v > bv) { bv = v; best = id; } });
       done.push(best);
       ev.awards.push({ name, id: best });
       ev.feed.push(name + ': ' + E.team(ev, best).num + ' ' + E.team(ev, best).name);
     };
     ev.awards = [];
     const judged = ev.type !== 'offseason'; // offseason events are robot-only
-    if (judged) give('Inspire Award', (id, i) => 0.36 * val(id, 'port') + 0.34 * val(id, 'out') + 30 * (1 - i / n));
+    if (judged) give('Inspire Award', (id, f) => 0.36 * val(id, 'port') + 0.34 * val(id, 'out') + 30 * (1 - f));
     if (judged) give('Think Award', (id) => val(id, 'port'));
     if (judged) give('Connect Award', (id) => val(id, 'out'));
     if (judged) give('Design Award', (id) => robot(id));
@@ -233,7 +246,8 @@
     const s = ev.stats.P;
     ev.summary = {
       rank: order.indexOf('P') + 1, of: n, record: s.w + '-' + s.l + '-' + s.t, seed: ai + 1,
-      result: ai < 0 ? 'Not selected' : E.place(ev, ai),
+      result: ai < 0 ? 'Not selected' : !ev.grand ? E.place(ev, ai) : ai !== ev.bracket.champ ? 'Division ' + E.place(ev, ai) : ev.grand.champ === 0 ? 'Winning Alliance' : 'Finalist',
+      division: ev.division || null, divisionWin: !!ev.grand && ai >= 0 && ai === ev.bracket.champ,
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
       premier: (ev.premierInv || []).includes('P'),
@@ -241,6 +255,11 @@
       compassMentor: !forCoach && nominee ? nominee.name : null,
     };
   }
+
+  /** Play a whole event with no player in it (the other division at Worlds). */
+  E.simulate = function (ev) {
+    for (let guard = 0; guard < 2000; guard++) if (E.advance(ev).need === 'done') return;
+  };
 
   /** Simulate until the player has something to do.
       Returns { need: 'match', match } | { need: 'pick', options } | { need: 'invite', from, seed } | { need: 'done' }. */
@@ -276,11 +295,25 @@
         // Saved mid-playoffs under the old best-of-three format: restart the playoffs as a bracket.
         if (!ev.bracket) { ev.bracket = { size: ev.alliances.length, alliances: ev.alliances, next: 0, w: [], l: [], losses: ev.alliances.map(() => 0), place: {}, played: [], champ: null, runnerUp: null }; delete ev.series; }
         const p = nextPlayoff(ev);
-        if (!p) { ev.stage = 'awards'; continue; }
+        if (!p) { ev.stage = ev.other ? 'grand' : 'awards'; continue; }
         const m = { kind: 'playoff', bi: p.bi, ra: p.ra, ba: p.ba, label: p.label, red: ev.alliances[p.ra], blue: ev.alliances[p.ba], res: null };
         if (E.hasPlayer(m)) return { need: 'match', match: m };
         E.complete(ev, m, G.Match.run(E.build(ev, m)));
+      } else if (ev.stage === 'grand') {
+        // Two divisions: the other one plays out, then the division winners meet, records reset (manual 13.7.1).
+        if (!ev.grand) {
+          E.simulate(ev.other);
+          ev.feed.push(ev.other.division + ' Division won by Alliance ' + (ev.other.bracket.champ + 1) + ': ' + ev.other.alliances[ev.other.bracket.champ].map((id) => E.team(ev, id).num).join(' · ') + '.');
+          ev.feed.push(ev.division + ' Division won by Alliance ' + (ev.bracket.champ + 1) + ': ' + ev.alliances[ev.bracket.champ].map((id) => E.team(ev, id).num).join(' · ') + '. On to the finals.');
+          ev.grand = { teams: [ev.alliances[ev.bracket.champ], ev.other.alliances[ev.other.bracket.champ]], div: [ev.division, ev.other.division], losses: [0, 0], played: [], champ: null };
+        }
+        const g = ev.grand;
+        if (g.champ != null) { ev.stage = 'awards'; continue; }
+        const m = { kind: 'playoff', grand: true, label: 'Finals ' + (g.played.length + 1), red: g.teams[0], blue: g.teams[1], res: null };
+        if (E.hasPlayer(m)) return { need: 'match', match: m };
+        E.complete(ev, m, G.Match.run(E.build(ev, m)));
       } else if (ev.stage === 'awards') {
+        if (ev.noAwards) { ev.stage = 'done'; continue; }
         awards(ev);
         ev.stage = 'done';
       } else return { need: 'done' };
