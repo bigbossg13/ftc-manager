@@ -239,7 +239,7 @@
     const s = G.state.robot.subs[subId];
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
     const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad') + (subId === 'scorer' && C.launcherGame() ? 0.15 * C.power('feeder') : 0);
-    return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0))));
+    return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0)) * (G.state.openAlliance ? 1 - D.OPEN_ALLIANCE.work : 1)));
   };
   C.canUpgrade = function (subId) {
     const st = G.state, s = st.robot.subs[subId];
@@ -412,7 +412,52 @@
     const st = G.state;
     const H = D.HOURS, n = st.students.length;
     const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase + (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : 0);
-    return Math.max(0, base + (st.hoursMod || 0) - C.fllHours() - C.bteamHours());
+    return Math.max(0, base + (st.hoursMod || 0) - C.fllHours() - C.bteamHours() - C.oaHours());
+  };
+  /* ---------- Open Alliance and starter bots ---------- */
+  C.oaHours = () => (G.state.openAlliance ? (C.inPre() ? D.OPEN_ALLIANCE.hoursMonth : D.OPEN_ALLIANCE.hoursWeek) : 0);
+  C.joinOA = function () {
+    const st = G.state;
+    if (st.openAlliance) return false;
+    st.openAlliance = true; C.sanitizeAlloc();
+    C.news('The team joins the Open Alliance and starts a public build thread.');
+    return true;
+  };
+  C.leaveOA = function () {
+    const st = G.state;
+    if (!st.openAlliance) return false;
+    st.openAlliance = false; C.rep(-D.OPEN_ALLIANCE.leaveRep);
+    C.news('The team leaves the Open Alliance. The build thread goes quiet.');
+    return true;
+  };
+  /** '' if the team can buy this season's starter bot kit, otherwise why not. */
+  C.starterLocked = function () {
+    const st = G.state;
+    if (!st.kickoff) return 'Released at kickoff';
+    if (st.starterBot === st.season) return 'Already built';
+    if (!C.starterSubs().length) return 'Every subsystem is already built or under way';
+    if (st.team.money < D.STARTER.cost) return 'Not enough money';
+    if (C.hours() - C.used() < D.STARTER.hours) return 'Needs ' + D.STARTER.hours + ' free hours this week';
+    return '';
+  };
+  /** Subsystems the starter bot would fill in: nothing built yet and no upgrade under way. */
+  C.starterSubs = () => D.SUBS.filter((x) => { const s = G.state.robot.subs[x.id]; return s.level === 0 && !s.active; }).map((x) => x.id);
+  C.buyStarter = function () {
+    if (C.starterLocked()) return false;
+    const st = G.state, subs = C.starterSubs();
+    C.pay(D.STARTER.cost);
+    st.hoursMod = (st.hoursMod || 0) - D.STARTER.hours;
+    st.starterBot = st.season;
+    subs.forEach((id) => {
+      const s = st.robot.subs[id], want = D.STARTER.concepts[id];
+      if (!C.conceptLocked(want)) s.concept = want;
+      s.level = 1; s.progress = 0;
+      st.knowledge[id + ':' + s.concept] = Math.max(st.knowledge[id + ':' + s.concept] || 0, 1);
+    });
+    st.robot.lastUpgrade = st.week;
+    C.sanitizeAlloc();
+    C.news('Starter bot assembled: ' + subs.map((id) => D.sub(id).name).join(', ') + ' at level 1 (' + U.money(D.STARTER.cost) + ', ' + D.STARTER.hours + ' h).');
+    return true;
   };
   C.used = () => Object.values(G.state.alloc).reduce((a, b) => a + b, 0);
   C.locked = function (id) {
@@ -455,7 +500,6 @@
   function finishSummer(P) {
     const st = G.state, fx = C.summerFx(P);
     applyFx(fx, {});
-    if (fx.work) { st.summerWork = st.summerWork || {}; Object.keys(fx.work).forEach((id) => { st.summerWork[id] = Math.max(st.summerWork[id] || 0, fx.work[id]); }); }
     C.news('Summer project finished: ' + P.name + ' (' + C.fxText(fx) + ').');
   }
 
@@ -911,6 +955,7 @@
     st.alloc = carried;
     const hoursBefore = C.hours();
     st.hoursMod = 0;
+    if (st.openAlliance) { C.rep(D.OPEN_ALLIANCE.rep * (C.inPre() ? 2 : 1)); st.awards.outreach = Math.min(100, st.awards.outreach + D.OPEN_ALLIANCE.outreach * (C.inPre() ? 2 : 1)); }
     st.morale = U.clamp(st.morale + (st.overtime && !C.inPre() ? -5 : st.morale < 75 ? 2 : 0), 5, 100);
     st.pitched = false;
     let out;
@@ -934,6 +979,8 @@
         out = 'kickoff';
         if (st.fieldKit) C.news('Your ' + D.FIELD_KITS[st.fieldKit.type].name + ' arrived with the game reveal.');
         openMentorMarket(st, true);
+        C.ask('ri30h');
+        C.mail('Vendors', 'Starter bot released', 'The vendors have published this season\'s starter bot: a reference robot for ' + D.game(st.game).name + ' with a build guide and every part in one box. ' + U.money(D.STARTER.cost) + ' and ' + D.STARTER.hours + ' hours of assembly give every subsystem you have not started a working level 1. It is on the Build page.' + (st.openAlliance ? '' : ' Teams in the Open Alliance are posting their first build threads too: you can join from the Season page.'));
       }
     } else {
       const next = C.nextEvent();
@@ -964,6 +1011,11 @@
     const st = G.state;
     st.inbox.unshift({ id: 'm' + st.inbox.length + '_' + Math.floor(G.rand() * 1e6), info: true, done: true, from, title, body, date: C.dateLabel(), season: st.season });
     if (st.inbox.length > 40) st.inbox.length = 40;
+  };
+  /** Put a fixed decision (one never rolled at random) on the desk now. */
+  C.ask = function (tid) {
+    const st = G.state;
+    st.inbox.unshift({ id: 'd' + st.season + '_' + tid + '_' + Math.floor(G.rand() * 1e6), t: tid, vars: pickVars(), scale: 1, done: false, date: C.dateLabel(), season: st.season });
   };
   C.pending = () => G.state.inbox.filter((m) => !m.done).length;
   const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k]) || '');
@@ -1046,7 +1098,7 @@
     if (fx.money) out.push((fx.money > 0 ? '+' : '−') + U.money(Math.abs(fx.money)));
     [['rep', 'reputation'], ['morale', 'morale'], ['rel', 'reliability'], ['practice', 'practice'], ['portfolio', 'portfolio'], ['outreach', 'outreach']].forEach((x) => { if (fx[x[0]]) out.push(sign(fx[x[0]]) + ' ' + x[1]); });
     if (fx.train) out.push('students learn');
-    if (fx.work) out.push(Object.keys(fx.work).map((id) => D.sub(id).name).join(', ') + ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
+    if (fx.work) out.push((Object.keys(fx.work).length === D.SUBS.length ? 'all robot' : Object.keys(fx.work).map((id) => D.sub(id).name).join(', ')) + ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
     if (fx.skillUp) out.push('+' + fx.skillUp + ' skill for one student');
     if (fx.recruit) out.push('+' + fx.recruit + ' experienced student');
     if (fx.loseStudent) out.push('a student leaves');
@@ -1064,6 +1116,7 @@
     if (fx.practice) st.practice = U.clamp(st.practice + fx.practice, 0, 100);
     if (fx.portfolio) st.awards.portfolio = Math.min(100, st.awards.portfolio + fx.portfolio);
     if (fx.outreach) st.awards.outreach = Math.min(100, st.awards.outreach + fx.outreach);
+    if (fx.work) { st.summerWork = st.summerWork || {}; Object.keys(fx.work).forEach((id) => { st.summerWork[id] = Math.max(st.summerWork[id] || 0, fx.work[id]); }); }
     for (let i = 0; i < (fx.train || 0); i++) grow(null, 1);
     if (fx.parts) Object.keys(fx.parts).forEach((id) => { st.inventory[id] = Math.max(0, (st.inventory[id] || 0) + fx.parts[id]); });
     if (fx.skillUp) { const s = st.students.find((x) => x.name === vars.student) || U.pick(st.students), k = vars.skill || U.pick(SKILLS); if (s) s[k] = Math.min(100, s[k] + fx.skillUp); }

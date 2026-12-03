@@ -149,6 +149,8 @@
 
     const items = [], pts = (x) => (x >= 1.5 ? '+' + Math.round(x) + ' points' : x >= 0.95 ? '+1 point' : x > 0.05 ? '+' + x.toFixed(1) + ' points' : 'little or nothing');
     const free = C.hours() - C.used();
+    // A rookie robot with most subsystems unbuilt: the starter bot is the fastest way to a working robot.
+    if (!C.starterLocked() && C.starterSubs().length >= 3) items.push({ kind: 'idea', text: 'The starter bot would give ' + C.starterSubs().length + ' unbuilt subsystems a working level 1 this week for ' + U.money(D.STARTER.cost) + ' and ' + D.STARTER.hours + ' h. Upgrade from there.', button: ['Build it', 'starter'] });
     // The match plan's scoring focus, if another setting already does better.
     if (base.scorer >= game.high.req) {
       const b = bestScore(game, base, other);

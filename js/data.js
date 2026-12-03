@@ -350,6 +350,13 @@
      statFrom, that subsystem's stat. Maintenance removes wear and uses one
      part per partEvery points. ---- */
   D.WEAR = { match: 2.2, perLevel: 0.12, practice: 0.06, rel: 0.15, statFrom: 60, stat: 0.25, partEvery: 25 };
+  /* ---- Kickoff community: starter bots and the Open Alliance ----
+     A starter bot is the vendors' reference robot for the new game: a kit that gives every
+     unbuilt subsystem a working level 1 in one week of assembly. Open Alliance teams share
+     their build in public: hours each turn for the write-ups, in return for ideas from the
+     other members (less work on every subsystem), reputation and outreach. */
+  D.STARTER = { cost: 480, hours: 20, concepts: { drive: 'mecanum', intake: 'roller', scorer: 's1', endgame: 'hooks', software: 'timed' } };
+  D.OPEN_ALLIANCE = { hoursWeek: 4, hoursMonth: 10, work: 0.06, rep: 0.3, outreach: 1, leaveRep: 1 };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
 
   /* ---- Season field kits: this year's game elements to practise on. Preordered
@@ -520,6 +527,12 @@
       options: [o('Open the store', { money: -150 }, { p: 0.6, win: { fx: { money: 450, rep: 1 }, text: 'Sold out: {amount} back.' }, lose: { fx: { money: 60 }, text: 'Slow sales. {amount} back and a box of hoodies.' } }), o('Not now')] },
     { id: 'discord', when: 'season', from: 'The FTC Discord', title: '"Is this even legal?"', body: 'Someone posted a blurry photo of your robot on the FTC Discord asking if it is legal. 63 replies so far. Nobody in the thread has opened the game manual.',
       options: [o('Post a calm reply with the rule numbers', { hours: -2, rep: 1, outreach: 2 }), o('Reply with a meme', {}, { p: 0.5, win: { fx: { morale: 7, rep: 1 }, text: 'The meme got 200 reactions. The team is now briefly Discord famous.' }, lose: { fx: { rep: -1, morale: 3 }, text: 'A moderator deleted it. The students maintain it was worth it.' } }), o('Close the tab and go build', { morale: 2 })] },
+    // Sent once at kickoff, never rolled at random.
+    { id: 'ri30h', when: 'kickoff', from: 'Robot in 30 Hours', title: 'Robot in 30 Hours',
+      body: 'Every kickoff, a handful of veteran teams lock themselves in their shops and build a full robot for the new game in 30 hours, then post the videos and CAD for everyone. Their builds go up this weekend. You could also try the challenge yourselves.',
+      options: [o('Watch the builds together and take notes', { hours: -4, work: { drive: 0.1, intake: 0.1, scorer: 0.1, endgame: 0.1, software: 0.1 } }, null, 'The team paused the videos every ten seconds and came away with a whiteboard full of ideas. Every subsystem goes a bit quicker this season.'),
+        o('Run our own 30-hour build weekend', { money: -120, morale: -6, hours: 18, rep: 2, practice: 4 }, null, 'Pizza boxes, a cot in the hallway and a robot that drove by Sunday night. Exhausted, proud, and with extra hours on the board this week.'),
+        o('Skip it and stick to our own plan')] },
   ];
   /* ---- Happenings: things that just happen, with no decision. Picked at random on
      some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
@@ -567,22 +580,23 @@
   D.SPONSORS = ['Harbor Machine Works', 'Lakeside Credit Union', 'Pine Street Hardware', 'Northgate Dental', 'Vertex Aerospace', 'Blue Heron Software', 'Summit Fasteners', 'Rotary Club', 'Kestrel Engineering', 'Maple Valley Auto', 'Cascade Power Co-op', 'Brightline Plastics', 'Old Mill Pizza', 'Granite Bank', 'Orchard Family Fund', 'Delta Precision Tooling', 'Foxglove Labs', 'Riverbend Realty'];
   D.MENTOR_AREAS = { mech: 'Mechanical', soft: 'Programming', drive: 'Drive Coach', biz: 'Business & Outreach' };
   /* ---- Home regions the player can compete in. These profiles are for gameplay
-     balance and are not a description of any real region's rules or teams.
+     balance. Field depth and Worlds spots follow each region's real-world
+     reputation and size loosely; formats and numbers are simplified.
      format: qual or league. strength: added to rival ratings (field depth).
      worlds: teams the regional championship sends to Worlds. travel: event fee
      multiplier. sponsors: multiplier on sponsor offers. ---- */
   const rg = (id, name, format, strength, worlds, travel, sponsors, desc) => ({ id, name, format, strength, worlds, travel, sponsors, desc });
   D.HOME_REGIONS = [
-    rg('texas', 'Texas', 'qual', 6, 6, 1.3, 1.15, 'Huge and deep. Plenty of Worlds spots, but long drives between events.'),
-    rg('california', 'California', 'qual', 5, 5, 1.2, 1.3, 'Strong field and tech-industry sponsors, at California prices.'),
-    rg('michigan', 'Michigan', 'league', 4, 5, 0.9, 1.0, 'A league region with a long robotics tradition and short trips.'),
-    rg('newyork', 'New York', 'league', 1, 5, 1.0, 1.2, 'League meets in a busy region with well-off sponsors.'),
-    rg('washington', 'Washington', 'qual', 2, 4, 1.0, 1.1, 'A solid, balanced region. A good place to start.'),
-    rg('ontario', 'Ontario', 'league', 0, 4, 1.1, 0.95, 'League play spread over a big province.'),
-    rg('minnesota', 'Minnesota', 'league', -3, 3, 0.9, 0.95, 'A friendly league with a gentler field and few Worlds spots.'),
-    rg('romania', 'Romania', 'qual', 8, 3, 0.8, 0.8, 'One of the toughest fields anywhere, cheap to compete in, and only three Worlds spots.'),
+    rg('texas', 'Texas', 'qual', 7, 8, 1.3, 1.15, 'One of the biggest and deepest regions anywhere. Lots of Worlds spots, lots of elite teams, and long drives between events.'),
+    rg('california', 'California', 'qual', 6, 6, 1.2, 1.3, 'Several strong sub-regions and tech-industry sponsors, at California prices.'),
+    rg('washington', 'Washington', 'qual', 3, 4, 1.0, 1.1, 'A strong, well-run region with a good share of Worlds regulars.'),
+    rg('michigan', 'Michigan', 'league', 1, 4, 0.9, 1.0, 'Leagues and qualifiers side by side, with short trips. Michigan is FRC country, so the FTC field is mid-sized.'),
+    rg('newyork', 'New York', 'league', 0, 4, 1.0, 1.2, 'League meets in a busy region with well-off sponsors.'),
+    rg('ontario', 'Ontario', 'league', -1, 3, 1.1, 0.95, 'League play spread over a big province.'),
+    rg('minnesota', 'Minnesota', 'league', -2, 3, 0.9, 0.95, 'Friendly regional leagues across the state, a gentler field and few Worlds spots.'),
+    rg('romania', 'Romania', 'qual', 9, 4, 0.8, 0.8, 'Arguably the toughest field in the world, with a habit of winning Worlds. Cheap to compete in, few spots.'),
     rg('netherlands', 'Netherlands', 'qual', -4, 3, 0.8, 0.95, 'A small, close-knit region. Short trains to every event.'),
-    rg('australia', 'Australia', 'qual', -6, 3, 1.4, 0.9, 'An easier field, but every event is a long way away, Worlds most of all.'),
+    rg('australia', 'Australia', 'qual', -4, 5, 1.4, 0.9, 'A young, fast-growing region with a gentler field and a generous share of Worlds spots, but every trip is long, Worlds most of all.'),
   ];
   D.homeRegion = (id) => D.HOME_REGIONS.find((r) => r.id === id);
   D.REGIONS = ['Texas', 'Ontario', 'Michigan', 'California', 'Romania', 'Netherlands', 'Washington', 'New York', 'Australia', 'Minnesota', 'India', 'Israel', 'Georgia', 'Brazil', 'Colorado', 'Korea'];
