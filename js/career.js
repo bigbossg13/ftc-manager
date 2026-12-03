@@ -125,9 +125,22 @@
     const g = D.game(G.state.game);
     return G.state.kickoff ? g.scorer[D.sub('scorer').concepts.indexOf(c)] : ['Basic', 'Standard', 'Advanced'][D.sub('scorer').concepts.indexOf(c)] + ' mechanism';
   };
+  /** True when this season's scorer is a flywheel, launcher or shooter. */
+  C.launcherGame = () => { const g = D.game(G.state.game); return !!g && /Flywheel|Launcher|Shooter/.test(g.scorer.join(' ')); };
+  /** Stat points that skills add to a subsystem. */
+  C.skillStat = function (subId) {
+    const P = C.power, L = C.launcherGame();
+    const add = {
+      software: 5 * P('paths') + 3 * P('sensors') + (L ? 3 * P('ballistics') : 0),
+      scorer: (L ? 4 : 1) * P('flywheel') + (L ? 2 * P('ballistics') + 5 * P('autoaim') : 0),
+      drive: 3 * P('motorctl'),
+      endgame: 2 * P('motorctl'),
+    }[subId] || 0;
+    return Math.round(add);
+  };
   C.stat = function (subId) {
     const s = G.state.robot.subs[subId], c = C.concept(subId);
-    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + (subId === 'software' ? Math.round(5 * C.power('paths')) : 0));
+    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + C.skillStat(subId));
   };
   /* ---------- Parts ---------- */
   /** Parts the next level of a subsystem needs. */
@@ -179,7 +192,7 @@
   C.levelWork = function (subId) {
     const s = G.state.robot.subs[subId];
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
-    const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad');
+    const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad') + (subId === 'scorer' && C.launcherGame() ? 0.15 * C.power('feeder') : 0);
     return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill)));
   };
   C.canUpgrade = function (subId) {
@@ -264,7 +277,7 @@
     const pit = st.event ? C.pitBonus() : 0;
     if (st.event && st.event.type === 'offseason') return Object.assign({}, st.lastRobot.perf, { rel: Math.min(99, st.lastRobot.perf.rel + pit), driver: C.driverSkill() });
     return { speed: C.stat('drive'), intake: C.stat('intake'), scorer: C.stat('scorer'), endgame: C.stat('endgame'),
-      auto: C.stat('software'), rel: Math.min(99, Math.round(G.state.robot.rel + pit)), driver: C.driverSkill() };
+      auto: C.stat('software'), rel: Math.min(99, Math.round(G.state.robot.rel + pit + (st.event ? 3 * C.power('wiring') : 0))), driver: C.driverSkill() };
   };
   C.ROLES = ['driver', 'operator', 'coach', 'human'];
   C.ROLE_NAMES = { driver: 'Driver', operator: 'Operator', coach: 'Drive Coach', human: 'Human Player' };
@@ -376,7 +389,7 @@
     C.news(pre ? D.FIELD_KITS[type].name + ' preordered. It ships at kickoff.' : D.FIELD_KITS[type].name + ' ordered. It arrives in week ' + st.fieldKit.arrives + '.');
     return true;
   };
-  C.actSkill = (id) => (C.skillOf(id) ? C.skillOf(id).branch : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
+  C.actSkill = (id) => (C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
     const st = G.state, k = C.actSkill(id);
@@ -412,7 +425,7 @@
         if (sub.progress >= C.levelWork(id)) {
           const c = C.concept(id), key = id + ':' + sub.concept;
           sub.level++; sub.progress = 0; sub.active = false; st.alloc[id] = 0;
-          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * (1 - 0.4 * C.power('fab')));
+          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * Math.max(0.1, 1 - 0.4 * C.power('fab') - 0.2 * C.power('power')));
           st.practice = Math.max(0, st.practice - 2);
           st.knowledge[key] = Math.max(st.knowledge[key] || 0, sub.level);
           C.news(D.sub(id).name + ' upgraded to level ' + sub.level + ' (' + C.conceptName(id) + ').');
@@ -840,7 +853,7 @@
     const t = C.tree(), lost = [];
     D.SKILLS.forEach((k) => {
       const lv = C.lvl(k.id);
-      if (!lv || G.rand() >= (risk[k.branch] || 0)) return;
+      if (!lv || G.rand() >= (risk[D.BRANCH_SKILL[k.branch]] || 0)) return;
       // A skill another learned skill builds on keeps its first level.
       if (lv === 1 && D.SKILLS.some((c) => c.req === k.id && C.has(c.id))) return;
       t.done[k.id] = lv - 1;

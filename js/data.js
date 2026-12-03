@@ -258,12 +258,22 @@
      studied up to SKILL_MAX levels: each level costs more hours and makes the
      effect stronger. Skills that only unlock a design concept have one level. ---- */
   const sk = (id, branch, name, hours, req, desc, max) => ({ id, branch, name, hours, req, desc, max: max || 3 });
-  D.BRANCHES = { mech: 'Mechanical', soft: 'Software', drive: 'Drive Team & Pit', biz: 'Business' };
+  D.BRANCHES = { mech: 'Mechanical', shoot: 'Shooter', elec: 'Electrical', soft: 'Software', drive: 'Drive Team & Pit', biz: 'Business' };
+  /* Which student skill (and mentor area) a branch is studied with. */
+  D.BRANCH_SKILL = { mech: 'mech', shoot: 'mech', elec: 'soft', soft: 'soft', drive: 'drive', biz: 'biz' };
   D.SKILLS = [
     sk('cad', 'mech', 'CAD & Design Reviews', 40, null, 'Mechanical projects take 10% fewer hours.'),
     sk('fab', 'mech', 'Custom Fabrication', 60, 'cad', 'Upgrades knock reliability down 40% less.'),
     sk('swerve', 'mech', 'Swerve Drive Design', 90, 'fab', 'Unlocks the Coaxial Swerve drivetrain.', 1),
     sk('mechs', 'mech', 'Advanced Mechanisms', 90, 'fab', 'Unlocks the advanced intake, scoring and endgame concepts.', 1),
+    sk('flywheel', 'shoot', 'Flywheel Tuning', 40, null, '+4 Scoring in launcher games, +1 in others.'),
+    sk('ballistics', 'shoot', 'Trajectory Modelling', 60, 'flywheel', '+3 Auto and +2 Scoring in launcher games.'),
+    sk('feeder', 'shoot', 'Feeder & Indexer Design', 60, 'flywheel', 'Scoring upgrades take 15% fewer hours in launcher games.'),
+    sk('autoaim', 'shoot', 'Auto-Aim', 90, 'ballistics', '+5 Scoring in launcher games.'),
+    sk('wiring', 'elec', 'Clean Wiring', 30, null, '+3 reliability at events: fewer loose connectors.'),
+    sk('power', 'elec', 'Power Management', 50, 'wiring', 'Upgrades knock reliability down 20% less; fewer brownouts.'),
+    sk('sensors', 'elec', 'Sensor Integration', 60, 'wiring', '+3 Auto from better sensing.'),
+    sk('motorctl', 'elec', 'Motor Control Tuning', 80, 'power', '+3 Speed and +2 Endgame from tuned current limits and PID.'),
     sk('vcs', 'soft', 'Version Control & Code Reviews', 30, null, 'Software projects take 15% fewer hours.'),
     sk('paths', 'soft', 'Path Following', 60, 'vcs', '+5 Auto once software is started.'),
     sk('vision', 'soft', 'Computer Vision', 90, 'paths', 'Unlocks the Vision + Dead Wheels software concept.', 1),
