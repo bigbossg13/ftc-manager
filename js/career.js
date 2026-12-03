@@ -187,6 +187,25 @@
   C.partCost = function (id, qty) { const shelf = Math.min(qty, C.stock(id)); return shelf * C.partPrice(id) + (qty - shelf) * C.altPrice(id); };
   /** Parts an upgrade is short of that the shop cannot supply this turn (they come from the second vendor). */
   C.soldOut = function (subId) { const m = C.missing(subId); return Object.keys(m).filter((id) => m[id] > C.stock(id)); };
+  /** Parts the next level of every subsystem not yet started would use. */
+  C.plannedParts = function () {
+    const st = G.state, out = {};
+    D.SUBS.forEach((s) => { const r = st.robot.subs[s.id]; if (!r.active && r.level < C.concept(s.id).max) { const need = C.recipe(s.id); Object.keys(need).forEach((id) => { out[id] = (out[id] || 0) + need[id]; }); } });
+    return out;
+  };
+  /** What the team is short of for those upgrades. */
+  C.shortfall = function () {
+    const plan = C.plannedParts(), inv = G.state.inventory, out = {};
+    Object.keys(plan).forEach((id) => { const n = plan[id] - (inv[id] || 0); if (n > 0) out[id] = n; });
+    return out;
+  };
+  C.shortfallCost = function () { const m = C.shortfall(); return Object.keys(m).reduce((a, id) => a + C.partCost(id, m[id]), 0); };
+  C.buyShortfall = function () {
+    const m = C.shortfall();
+    if (!Object.keys(m).length || G.state.team.money < C.shortfallCost()) return false;
+    Object.keys(m).forEach((id) => C.buyPart(id, m[id]));
+    return true;
+  };
   /** Weekly shelf changes: everything is partly restocked, then a part or two may sell out for the week. */
   function restock() {
     const st = G.state, gone = [];
@@ -656,8 +675,8 @@
     if (C.inPre()) {
       st.month++;
       out = 'month';
-      if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are in the Shop: ' + st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
-      if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered in the Shop until kickoff: ' + U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) + ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
+      if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are on the Parts & Shop page: ' + st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
+      if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered on the Parts & Shop page until kickoff: ' + U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) + ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
       const camp = (st.offseason || []).find((o) => o.entered && !o.done && D.OFFSEASON.find((x) => x.id === o.id).month === st.month);
       if (camp && startOffseason(camp) !== false) out = 'event';
       if (st.month >= D.MONTHS.length) {
