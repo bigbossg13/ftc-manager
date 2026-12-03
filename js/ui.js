@@ -110,12 +110,12 @@
       '<input class="hrs" type="number" min="0" step="1" inputmode="numeric" aria-label="Hours" data-c="hours" data-v="' + id + '" value="' + n + '"><span class="muted">h</span>' +
       btn('+', 'alloc', id + ':5', { off: C.used() >= C.hours(), title: 'Add 5 hours' }) + '</span>';
   }
-  const ACT_COLORS = { research: '#ffffff', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
-  const actName = (id) => (id === 'research' ? 'Skill Development' : id === 'offbot' ? 'Offseason robot' : (D.sub(id) || D.ACTS.find((a) => a.id === id)).name);
+  const ACT_COLORS = { research: '#ffffff', summer: '#e0a458', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
+  const actName = (id) => (id === 'research' ? 'Skill Development' : id === 'summer' ? 'Summer projects' : id === 'offbot' ? 'Offseason robot' : (D.sub(id) || D.ACTS.find((a) => a.id === id)).name);
   /** The week's team hours as one stacked bar, a segment per job. */
   function hoursBar(legend) {
     const st = G.state, total = C.hours() || 1, free = C.hours() - C.used();
-    const hrs = (id) => (id === 'research' ? C.studyHours() : st.alloc[id] || 0);
+    const hrs = (id) => (id === 'research' ? C.studyHours() : id === 'summer' ? Object.keys(st.alloc).reduce((a, k) => a + (C.summerOf(k) ? st.alloc[k] : 0), 0) : st.alloc[id] || 0);
     const ids = Object.keys(ACT_COLORS).filter((id) => hrs(id) > 0);
     return '<div class="hbar" role="img" aria-label="Team hours this ' + C.turn() + '">' + ids.map((id) => '<i style="width:' + hrs(id) / total * 100 + '%;background:' + ACT_COLORS[id] + '" title="' + actName(id) + ': ' + hrs(id) + ' h">' + (hrs(id) / total > 0.07 ? hrs(id) + 'h' : '') + '</i>').join('') +
       (free > 0 ? '<i class="free" style="width:' + free / total * 100 + '%" title="Idle: ' + free + ' h">' + (free / total > 0.1 ? free + 'h idle' : '') + '</i>' : '') + '</div>' +
@@ -136,6 +136,21 @@
     }).join('');
     return '<div class="card c12"><div class="row spread"><h3>Build lead\'s advice</h3><span class="muted">' + (a.ev ? 'Next: ' + e(a.ev.name) + (a.weeks > 0 ? ' in ' + a.weeks + ' week' + (a.weeks === 1 ? '' : 's') : ' this week') + ' · ' : '') + 'about ' + Math.round(a.base) + ' points a match against this field today</span></div>' + rows +
       '<p class="muted" style="margin-top:6px">Estimates come from practice matches against teams like the ones at the next event, so treat them as a guide.</p></div>';
+  }
+  /** One-off offseason projects. */
+  function summerCard() {
+    const st = G.state;
+    if (!C.inPre()) return '';
+    const rows = D.SUMMER.map((P) => {
+      const s = (st.summer || {})[P.id], key = 'sp_' + P.id, n = st.alloc[key] || 0, why = C.summerLocked(P.id);
+      let proj;
+      if (s && s.done) proj = '<span class="tag a">Done</span>';
+      else if (s && s.active) { const eta = n ? Math.ceil((P.hours - s.progress) / (n * C.eff(key))) : 0; proj = bar(s.progress / P.hours * 100) + '<div class="muted">' + Math.floor(s.progress) + ' / ' + P.hours + ' h' + (n ? ' · about ' + eta + ' month' + (eta === 1 ? '' : 's') : ' · no hours assigned') + '</div>'; }
+      else proj = btn('Start' + (P.cost ? ' · ' + U.money(P.cost) : ''), 'summer', P.id, { off: !!why, title: why, cls: why ? 'small' : 'small primary' }) + '<div class="muted">' + (why || P.hours + ' h project') + '</div>';
+      return '<tr><td><b>' + P.name + '</b><div class="muted">' + P.desc + '</div></td><td class="muted">' + C.fxText(C.summerFx(P)) + '</td><td style="min-width:150px">' + proj + '</td><td class="right">' + (s && s.active ? stepper(key) : '') + '</td></tr>';
+    }).join('');
+    return '<div class="card c12"><h3><i class="dot" style="background:' + ACT_COLORS.summer + '"></i>Summer projects</h3><div class="scroll"><table><tr><th>Project</th><th>When it\'s done</th><th>Progress</th><th class="right">Hours this month</th></tr>' + rows + '</table></div>' +
+      '<p class="muted" style="margin-top:8px">Each project can be done once a summer, and several can run at once. Hours use the efficiency of the kind of work involved. Anything unfinished at kickoff is shelved.</p></div>';
   }
   /** Summer build: the robot offseason events are played with. */
   function offBotCard() {
@@ -191,7 +206,7 @@
     return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>This ' + C.turn() + '\'s plan</h2><span class="muted">Team hours assigned: </span><b>' + C.used() + ' / ' + C.hours() + ' h</b></div>' +
       (C.inPre() ? '<span class="tag">Offseason month: ' + D.HOURS.perStudentMonth + ' h per student + ' + D.HOURS.monthBase + '</span>' : '<div class="row"><span class="muted">Overtime (+18 h, costs morale)</span>' + seg('overtime', st.overtime ? '1' : '0', [['0', 'Off'], ['1', 'On']]) + '</div>') + '</div>' + hoursBar(true) +
       '<p class="muted" style="margin-top:10px">Type hours into any job, or use − and + for steps of 5. Projects and skills keep their hours until they finish; other jobs reset each turn. Efficiency is how much standard work one of your hours gets done: ' + effRow + '</p></div>' +
-      adviceCard() + offBotCard() +
+      adviceCard() + offBotCard() + summerCard() +
       '<div class="card c12"><h3>Robot' + (st.kickoff ? ' · ' + D.game(st.game).name : '') + '</h3><div class="scroll"><table><tr><th>Subsystem</th><th>Design concept</th><th>Level</th><th>Project</th><th class="right">Hours this ' + C.turn() + '</th></tr>' + subs + '</table></div>' +
       '<p class="muted" style="margin-top:8px">The drivetrain can be started in the offseason, before the game is known; everything else waits for kickoff. Advanced concepts need a skill from the Skills page first. Changing a concept halves that subsystem\'s level. Experience with a concept carries into future seasons and makes it quicker to build.</p></div>' +
       '<div class="card c8"><h3>Other work</h3><div class="scroll"><table>' + acts + studyRow + '</table></div></div>' +
@@ -220,6 +235,15 @@
       '<div class="card c12"><div class="tree">' + cols + '</div></div></div>';
   }
 
+  /* ---------- FLL feeder teams (Team page) ---------- */
+  function fllCard() {
+    const st = G.state, fll = st.fll || [], why = C.fllLocked();
+    const rows = fll.map((t, i) => '<tr><td><b>' + e(t.name) + '</b><div class="muted">FIRST LEGO League · since season ' + t.since + '</div></td><td class="right">' + btn('Fold', 'closeFll', i, { cls: 'small' }) + '</td></tr>').join('');
+    return '<div class="card c12"><div class="row spread"><h3>FLL feeder teams (' + fll.length + ' / ' + D.FLL.max + ')</h3>' + btn('Start an FLL team · ' + U.money(D.FLL.start), 'fll', '', { off: !!why, title: why, cls: why ? 'small' : 'small primary' }) + '</div>' +
+      (rows ? '<table>' + rows + '</table>' : '<p class="muted">No FLL teams yet.</p>') +
+      '<p class="muted" style="margin-top:8px">Your students coach FIRST LEGO League teams for younger kids. Each team costs ' + U.money(D.FLL.start) + ' to start (kits and registration) and ' + U.money(D.FLL.renew) + ' to renew each season, and takes ' + D.FLL.hoursWeek + ' team hours a week (' + D.FLL.hoursMonth + ' a month in the offseason). In return it adds outreach every turn (+' + D.FLL.outreachWeek + ' a week, +' + D.FLL.outreachMonth + ' a month) and a little reputation, and once a team has run a full season its kids start joining yours as freshmen who already know their way around a robot.' + (fll.length ? ' <b>Coaching this ' + C.turn() + ': ' + C.fllHours() + ' h.</b>' : '') + '</p></div>';
+  }
+
   /* ---------- Team ---------- */
   function team() {
     const st = G.state, dt = st.driveTeam;
@@ -240,7 +264,7 @@
       '<p class="muted" style="margin-top:8px">The drive team is a driver, operator, drive coach and human player. The drive coach can be an adult mentor instead of a student (use "Make drive coach" under Mentors): a Drive Coach mentor is the best choice, and the student it frees joins the event crew.' + (C.coachMentor() ? ' <b>Drive coach: ' + e(C.coachMentor().name) + ' (mentor, rating ' + C.mentorCoachSkill(C.coachMentor()) + ').</b>' : '') + ' The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits.</p></div>' +
       '<div class="card c6"><h3>Mentors (' + st.mentors.length + ' / ' + C.mentorSlots() + ')</h3>' + (mentors ? '<table>' + mentors + '</table>' : '<p class="muted">No mentors yet. Volunteers speed up work in their area.</p>') + '<p class="muted" style="margin-top:8px">Mentors volunteer their time, but the team covers their travel, training and screening each season, billed when they join and again every offseason. Nominate one for the Compass Award, judged at tournaments on their skill and your outreach record.</p></div>' +
       '<div class="card c6"><div class="row spread"><h3>Mentors available</h3><span class="tag">Next market: ' + C.nextMentorMarket() + '</span></div>' + (pool ? '<table>' + pool + '</table>' : '<p class="muted">Nobody else is available until the next market.</p>') +
-      '<p class="muted" style="margin-top:8px">The mentor market opens twice a year: in May, as the season starts, and at kickoff in September. Anyone you have not brought on by then moves on and a new group volunteers.</p></div></div>';
+      '<p class="muted" style="margin-top:8px">The mentor market opens twice a year: in May, as the season starts, and at kickoff in September. Anyone you have not brought on by then moves on and a new group volunteers.</p></div>' + fllCard() + '</div>';
   }
 
   /* ---------- Sponsors ---------- */
@@ -465,7 +489,7 @@
       '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to your region\'s championship (week ' + D.WEEKS.regional + '), and from there to the World Championship (week ' + D.WEEKS.worlds + '). How many teams go on to Worlds depends on your region. You keep improving the robot between events.</li></ul>' +
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
       '<li>Every upgrade costs <b>reliability</b>. Spend hours on Test & Tune before an event or watch your robot die on the field.</li><li><b>Driver practice</b> makes cycles faster and penalties rarer.</li></ul>' +
-      '<h2>Parts and the inbox</h2><ul><li>Every upgrade is built from <b>parts</b>. Starting an upgrade uses what is in your inventory and buys the rest. Parts cost ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more once the season starts, and the shop can <b>sell out</b> of a part for a week, most often right after kickoff. Upgrades never wait for parts: anything the shop is out of comes from a second vendor at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%. Stock up over the summer.</li><li>The <b>skill tree</b> on the Skills page is studied with team hours, in or out of season, and you can split hours across several skills at once. Skills are permanent: some make work go further, and the advanced design concepts cannot be built without theirs.</li><li><b>Offseason events</b> on the Season page are optional summer tournaments played with your <b>offseason robot</b>: rebuild last season\'s robot, or build one for an older game if you are new, in stages on the Build page. Sign up before the month they are held. The <b>drivetrain</b> is the one subsystem you can start building before kickoff.</li><li><b>Field kits</b> are this season\'s game elements to practise on. Preorder one in the Shop before kickoff; afterwards they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.</li><li>Leftover parts carry over, and half of the parts on last year\'s robot are salvaged.</li><li>The <b>inbox</b> brings decisions: sponsor requests, breakdowns, student issues. You must answer them before the calendar moves on.</li></ul><h2>Events</h2><ul><li>Matches are 2 v 2: 30 seconds of autonomous, then two minutes of driving, with endgame tasks in the last 30 seconds.</li><li>Win = 2 ranking points, tie = 1. The top four teams become alliance captains and pick a partner each.</li>' +
+      '<h2>Parts and the inbox</h2><ul><li>Every upgrade is built from <b>parts</b>. Starting an upgrade uses what is in your inventory and buys the rest. Parts cost ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more once the season starts, and the shop can <b>sell out</b> of a part for a week, most often right after kickoff. Upgrades never wait for parts: anything the shop is out of comes from a second vendor at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%. Stock up over the summer.</li><li>The <b>skill tree</b> on the Skills page is studied with team hours, in or out of season, and you can split hours across several skills at once. Skills are permanent: some make work go further, and the advanced design concepts cannot be built without theirs.</li><li><b>Offseason events</b> on the Season page are optional summer tournaments played with your <b>offseason robot</b>: rebuild last season\'s robot, or build one for an older game if you are new, in stages on the Build page. Sign up before the month they are held. The <b>drivetrain</b> is the one subsystem you can start building before kickoff, and the Build page also lists one-off <b>summer projects</b> (a summer camp, a code library, a sponsor tour and more).</li><li><b>FLL feeder teams</b> on the Team page cost team hours each turn but add outreach and, after a season, send freshmen who already know robots.</li><li><b>Field kits</b> are this season\'s game elements to practise on. Preorder one in the Shop before kickoff; afterwards they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.</li><li>Leftover parts carry over, and half of the parts on last year\'s robot are salvaged.</li><li>The <b>inbox</b> brings decisions: sponsor requests, breakdowns, student issues. You must answer them before the calendar moves on.</li></ul><h2>Events</h2><ul><li>Matches are 2 v 2: 30 seconds of autonomous, then two minutes of driving, with endgame tasks in the last 30 seconds.</li><li>Win = 2 ranking points, tie = 1. The top four teams become alliance captains and pick a partner each.</li>' +
       '<li>Students who are not on the drive team form your <b>event crew</b>. Split them between scouts, who make your reports on other teams more accurate, and the pit, where each adds reliability. If you finish as a captain, the scouts recommend who to pick.</li><li>Playoffs are best-of-three semifinals and a final.</li><li>You can watch a match, quick-sim it, or simulate every remaining qualification match at once and pick the event up at alliance selection.</li><li>Advancement goes to the Inspire Award winner, the winning and finalist alliances, the Think Award winner, then by rank. Nominate a mentor on the Team screen for the Compass Award. The <b>World Inspire Award</b> is the highest honour in the game and transforms your program. A great portfolio and outreach record can carry a team with an average robot.</li>' +
       '<li>During a live match you can make <b>coach calls</b>: push for speed at the risk of breakdowns and penalties, play it safe, or send the robot to the endgame early.</li></ul>' +
       '<h2>The long game</h2><ul><li>Meeting your season goal brings a grant and reputation. Reputation unlocks better sponsors, mentors and recruits.</li><li>Seniors graduate. Train the younger students before you need them.</li></ul>' +
@@ -558,6 +582,9 @@
     alloc(v) { const [id, d] = v.split(':'); C.setAlloc(id, +d); },
     overtime(v) { G.state.overtime = v === '1'; C.sanitizeAlloc(); },
     offbot() { C.startOffBot(); },
+    summer(v) { C.startSummer(v); },
+    fll() { C.startFll(); },
+    closeFll(v) { if (confirm('Fold this FLL team? The families will be disappointed (−1 reputation).')) C.closeFll(+v); },
     upgrade(v) { if (C.startUpgrade(v)) C.setAlloc(v, 10); },
     invite(v) { C.invite(+v); },
     dismiss(v) { C.dismiss(+v); },

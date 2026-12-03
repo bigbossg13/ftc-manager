@@ -311,6 +311,24 @@
     fresh: { hours: [40, 45, 55], cost: [300, 250, 250], per: 10, base: { speed: 30, intake: 30, scorer: 30, endgame: 24, auto: 20, rel: 72 } },
     rebuild: { hours: [25, 35, 45], cost: [150, 200, 250], per: 5 },
   };
+  /* ---- Summer projects: one-off jobs for the offseason months, each done at
+     most once a summer. hours are standard hours; skill is the efficiency
+     they use; cost is paid when the project starts; fx lands when it is
+     finished (work: fraction off this season's hours for those subsystems). ---- */
+  const sp = (id, name, hours, cost, skill, fx, desc, need) => ({ id, name, hours, cost, skill, fx, desc, need });
+  D.SUMMER = [
+    sp('camp', 'Robotics summer camp', 40, 200, 'biz', { outreach: 12, money: 700, rep: 1 }, 'A week-long camp for middle schoolers. Tuition covers the kits and then some.'),
+    sp('codelib', 'Rewrite the code library', 35, 0, 'soft', { work: { software: 0.2 } }, 'Clean up last year\'s code into a shared library: this season\'s software work goes faster.'),
+    sp('protolib', 'Mechanism prototype library', 40, 150, 'mech', { work: { intake: 0.12, scorer: 0.12, endgame: 0.12 } }, 'Build and test common mechanisms before the reveal, so the real ones go quicker.'),
+    sp('drivecamp', 'Driver boot camp', 25, 0, 'drive', { practice: 15, train: 1 }, 'Drills and timed runs on the offseason robot.', 'robot'),
+    sp('tour', 'Sponsor pitch tour', 25, 0, 'biz', { money: 900, rep: 1 }, 'Visit local businesses with a robot and a slide deck.'),
+    sp('overhaul', 'Workshop overhaul', 20, 0, 'mech', { morale: 10, parts: { hardware: 10, structure: 4 } }, 'Sort, label and fix up the workshop. Something always turns up in the back of a drawer.'),
+    sp('notebook', 'Engineering notebook head start', 20, 0, 'biz', { portfolio: 10 }, 'Document the summer\'s work and set up the notebook before the season rush.'),
+    sp('alumni', 'Alumni night', 15, 100, 'biz', { morale: 6, rep: 1, train: 3 }, 'Invite graduates back to teach a workshop and tell stories.'),
+  ];
+  D.summer = (id) => D.SUMMER.find((x) => x.id === id);
+  /* ---- FIRST LEGO League feeder teams the program starts and mentors. ---- */
+  D.FLL = { start: 400, renew: 150, max: 3, hoursWeek: 3, hoursMonth: 10, outreachWeek: 1.5, outreachMonth: 4, names: ['Juniors', 'Cubs', 'Sparks', 'Bricks', 'Minis'] };
   D.HOURS = { perStudentWeek: 5, weekBase: 10, perStudentMonth: 18, monthBase: 30, fundCapWeek: 20, fundCapMonth: 60 };
 
   /* ---- Season field kits: this year's game elements to practise on. Preordered
@@ -390,8 +408,13 @@
   /* ---- Inbox: decisions that land on the manager's desk. fx keys: money, rep,
      morale, hours (this turn), rel, practice, portfolio, outreach, train (skill
      gains), parts, loseMentor. risk: { p, win: { fx, text }, lose: { fx, text } }. ---- */
-  const o = (label, fx, risk) => ({ label, fx: fx || {}, risk });
+  const o = (label, fx, risk, after) => ({ label, fx: fx || {}, risk, after });
   D.INBOX = [
+    { id: 'decade', when: 'any', need: 'decade', from: 'Team captain', title: 'Ten years of {mentor}',
+      body: '{mentor} first walked into a robotics room as a rookie on team 23383 and never really left: this is their tenth year with the program, student years included. The students found out, and they want to make a very big deal of it.',
+      options: [o('Let them throw the surprise party', { money: -150, morale: 14, rep: 1 }, null, 'Banner, cake, a slideshow with some truly embarrassing build photos. {mentor} pretended not to cry.'),
+        o('Help them track down the alumni of 23511, the first team {mentor} ever mentored, for a tribute video', { hours: -6, morale: 10, outreach: 5, portfolio: 3 }, null, 'Messages poured in from the 23511 alumni, now at colleges and jobs all over. The video got played twice at the end-of-season banquet.'),
+        o('A card signed by everyone', { morale: 5 }, null, '{mentor} pinned it above the workbench.')] },
     { id: 'demo', when: 'any', need: 'sponsor', from: '{sponsor}', title: 'Demo day invitation', body: '{sponsor} would like the team to show a robot at their office open day.',
       options: [o('Send the whole team', { hours: -12, money: 400, rep: 2 }), o('Send two students', { hours: -4, money: 150 }), o('Decline politely', { rep: -1 })] },
     { id: 'assembly', when: 'any', from: 'School principal', title: 'School assembly', body: 'The principal asks for a robot demonstration at the next school assembly.',

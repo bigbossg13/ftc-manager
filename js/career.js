@@ -77,6 +77,7 @@
     st.fieldKit = null;
     st.offseason = D.OFFSEASON.map((o) => ({ id: o.id, entered: false, done: false, summary: null }));
     st.offBot = { stage: 0, progress: 0, active: false };
+    st.summer = {}; st.summerWork = {};
     // A team with no robot of its own practises on an older game.
     if (!st.lastRobot) st.offGame = st.offGame || U.pick(D.SIM).id;
     C.autoDriveTeam();
@@ -217,7 +218,7 @@
     const s = G.state.robot.subs[subId];
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
     const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad') + (subId === 'scorer' && C.launcherGame() ? 0.15 * C.power('feeder') : 0);
-    return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill)));
+    return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0))));
   };
   C.canUpgrade = function (subId) {
     const st = G.state, s = st.robot.subs[subId];
@@ -354,7 +355,7 @@
     const st = G.state;
     const H = D.HOURS, n = st.students.length;
     const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase + (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : 0);
-    return Math.max(0, base + (st.hoursMod || 0));
+    return Math.max(0, base + (st.hoursMod || 0) - C.fllHours());
   };
   C.used = () => Object.values(G.state.alloc).reduce((a, b) => a + b, 0);
   C.locked = function (id) {
@@ -363,9 +364,79 @@
     if (id === 'test') return Object.values(st.robot.subs).some((s) => s.level > 0) ? '' : 'Nothing to test yet';
     if (id === 'practice') return st.robot.subs.drive.level > 0 ? '' : 'Needs a drivetrain';
     if (C.skillOf(id)) return C.skillLocked(C.skillOf(id).id);
+    if (C.summerOf(id)) return !C.inPre() ? 'Offseason only' : !(G.state.summer[C.summerOf(id).id] || {}).active ? 'Start the project first' : '';
     if (id === 'offbot') return !C.inPre() ? 'Offseason only' : !C.offBot().active ? 'Start a stage first' : '';
     return '';
   };
+  /* ---------- Summer projects ---------- */
+  /** The summer project behind a job id (sp_<id>), or undefined. */
+  C.summerOf = (id) => (typeof id === 'string' && id.startsWith('sp_') ? D.summer(id.slice(3)) : undefined);
+  /** The project's effects, with the sponsor tour scaled by how generous the region's businesses are. */
+  C.summerFx = function (P) {
+    if (P.id !== 'tour') return P.fx;
+    return Object.assign({}, P.fx, { money: Math.round(P.fx.money * C.region().sponsors / 50) * 50 });
+  };
+  C.summerLocked = function (pid) {
+    const st = G.state, P = D.summer(pid), s = (st.summer || {})[pid];
+    if (!C.inPre()) return 'Offseason only';
+    if (s && s.done) return 'Done';
+    if (s && s.active) return 'In progress';
+    if (P.need === 'robot' && !C.offRobotPerf()) return 'Needs an offseason robot';
+    if (st.team.money < P.cost) return 'Not enough money';
+    return '';
+  };
+  C.startSummer = function (pid) {
+    if (C.summerLocked(pid)) return false;
+    const st = G.state, P = D.summer(pid);
+    if (!st.summer) st.summer = {};
+    if (P.cost) C.pay(P.cost);
+    st.summer[pid] = { progress: 0, active: true, done: false };
+    C.setAlloc('sp_' + pid, Math.min(Math.ceil(P.hours / C.eff('sp_' + pid)), C.hours() - C.used()));
+    return true;
+  };
+  function finishSummer(P) {
+    const st = G.state, fx = C.summerFx(P);
+    applyFx(fx, {});
+    if (fx.work) { st.summerWork = st.summerWork || {}; Object.keys(fx.work).forEach((id) => { st.summerWork[id] = Math.max(st.summerWork[id] || 0, fx.work[id]); }); }
+    C.news('Summer project finished: ' + P.name + ' (' + C.fxText(fx) + ').');
+  }
+
+  /* ---------- FLL feeder teams ---------- */
+  /** Student hours this turn spent coaching the program's FIRST LEGO League teams. */
+  C.fllHours = () => (G.state.fll || []).length * (C.inPre() ? D.FLL.hoursMonth : D.FLL.hoursWeek);
+  C.fllLocked = function () {
+    const st = G.state;
+    if ((st.fll || []).length >= D.FLL.max) return 'At most ' + D.FLL.max + ' teams';
+    if (st.team.money < D.FLL.start) return 'Not enough money';
+    return '';
+  };
+  C.startFll = function () {
+    if (C.fllLocked()) return false;
+    const st = G.state;
+    if (!st.fll) st.fll = [];
+    const name = st.team.name + ' ' + D.FLL.names.find((n) => !st.fll.some((t) => t.name.endsWith(n)));
+    C.pay(D.FLL.start);
+    st.fll.push({ name, since: st.season });
+    C.sanitizeAlloc();
+    C.news('The program starts a FIRST LEGO League team, ' + name + ': ' + U.money(D.FLL.start) + ' for kits and registration. Students will coach it every ' + C.turn() + '.');
+    return true;
+  };
+  C.closeFll = function (i) {
+    const st = G.state, t = (st.fll || [])[i];
+    if (!t) return false;
+    st.fll.splice(i, 1);
+    C.rep(-1);
+    C.news(t.name + ' is folded. The families are disappointed.');
+    return true;
+  };
+  /** Outreach from coaching the FLL teams, every turn. */
+  function fllTurn() {
+    const st = G.state, n = (st.fll || []).length;
+    if (!n) return;
+    st.awards.outreach = Math.min(100, st.awards.outreach + n * (C.inPre() ? D.FLL.outreachMonth : D.FLL.outreachWeek));
+    C.rep(n * 0.1);
+  }
+
   /* ---------- Offseason robot ---------- */
   C.offBot = () => { const st = G.state; if (!st.offBot) st.offBot = { stage: 0, progress: 0, active: false }; return st.offBot; };
   /** The game offseason events are played in: last season's, or a practice game for a team with no robot yet. */
@@ -416,7 +487,7 @@
     const st = G.state;
     Object.keys(st.alloc).forEach((id) => {
       // Drop anything this version does not know (plans from older saves).
-      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id) && id !== 'offbot') delete st.alloc[id];
+      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id) && id !== 'offbot' && !C.summerOf(id)) delete st.alloc[id];
       else if (C.locked(id)) st.alloc[id] = 0;
     });
     let over = C.used() - C.hours();
@@ -460,7 +531,7 @@
     C.news(pre ? D.FIELD_KITS[type].name + ' preordered. It ships at kickoff.' : D.FIELD_KITS[type].name + ' ordered. It arrives in week ' + st.fieldKit.arrives + '.');
     return true;
   };
-  C.actSkill = (id) => (id === 'offbot' ? 'mech' : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
+  C.actSkill = (id) => (id === 'offbot' ? 'mech' : C.summerOf(id) ? C.summerOf(id).skill : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
     const st = G.state, k = C.actSkill(id);
@@ -485,6 +556,7 @@
   function applyWork() {
     const st = G.state;
     C.sanitizeAlloc();
+    fllTurn();
     Object.keys(st.alloc).forEach((id) => {
       const n = st.alloc[id];
       if (!n) return;
@@ -515,6 +587,10 @@
             C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : '') + (k.max > 1 ? ' Keep studying it to reach level 2.' : ''));
           } else C.news(k.name + ' reaches level ' + C.lvl(k.id) + ': its effect is now ×' + C.power(k.id) + '.');
         }
+      } else if (C.summerOf(id)) {
+        const P = C.summerOf(id), s = st.summer[P.id];
+        s.progress += p;
+        if (s.progress >= P.hours) { s.active = false; s.done = true; s.progress = P.hours; st.alloc[id] = 0; finishSummer(P); }
       } else if (id === 'offbot') {
         const b = C.offBot();
         b.progress += p;
@@ -569,7 +645,7 @@
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active))) carried[id] = st.alloc[id];
+      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active) || (C.summerOf(id) && (st.summer[C.summerOf(id).id] || {}).active))) carried[id] = st.alloc[id];
     });
     st.alloc = carried;
     const hoursBefore = C.hours();
@@ -588,6 +664,7 @@
         st.period = 'season'; st.week = 1; st.kickoff = true;
         // Summer builds stop at kickoff; a half-built stage is left on the shelf.
         if (st.offBot && st.offBot.active) { st.offBot.active = false; st.offBot.progress = 0; delete st.alloc.offbot; }
+        Object.keys(st.summer || {}).forEach((pid) => { const s = st.summer[pid]; if (s.active) { s.active = false; delete st.alloc['sp_' + pid]; C.news('The ' + D.summer(pid).name.toLowerCase() + ' was not finished before kickoff and is shelved.'); } });
         // Kickoff rush: every team orders at once.
         D.PARTS.forEach((part) => { st.stock[part.id] = Math.floor(D.STOCK_MAX[part.id] / 2); });
         C.pay(300);
@@ -612,7 +689,7 @@
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
+      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : C.summerOf(id) ? C.summerOf(id).hours - ((st.summer[C.summerOf(id).id] || {}).progress || 0) : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
       st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.ceil(left / C.eff(id)));
     });
     C.sanitizeAlloc();
@@ -643,8 +720,7 @@
   C.msgOptions = function (m) {
     if (m.info) return [];
     const opts = D.INBOX.find((x) => x.id === m.t).options;
-    if (!m.scale) return opts;
-    return opts.map((o) => Object.assign({}, o, { fx: scaleFx(o.fx, m.scale),
+    return opts.map((o) => Object.assign({}, o, { label: fill(o.label, m.vars), fx: scaleFx(o.fx, m.scale),
       risk: o.risk && Object.assign({}, o.risk, { win: Object.assign({}, o.risk.win, { fx: scaleFx(o.risk.win.fx, m.scale) }), lose: Object.assign({}, o.risk.lose, { fx: scaleFx(o.risk.lose.fx, m.scale) }) }) }));
   };
   /** Whether an inbox message or happening can come up right now. */
@@ -659,6 +735,7 @@
       case 'space': return st.students.length < 15;
       case 'many': return st.students.length > 6;
       case 'slot': return st.mentors.length < C.mentorSlots();
+      case 'decade': return st.mentors.length > 0 && st.season >= 2 && !st.decadeDone;
       default: return true;
     }
   }
@@ -682,6 +759,7 @@
       st.inbox.unshift({ id: 'd' + st.season + '_' + Math.floor(G.rand() * 1e9), t: t.id, vars: pickVars(), scale: Math.round((0.7 + G.rand() * 0.65) * 100) / 100, done: false, date: C.dateLabel(), season: st.season });
       st.recent.push(t.id);
       if (st.recent.length > 14) st.recent.shift();
+      if (t.need === 'decade') st.decadeDone = true; // once a career
     }
     // Things that just happen, good and bad.
     if (quiet || G.rand() > (pre ? 0.3 : 0.28)) return;
@@ -704,6 +782,7 @@
     if (fx.money) out.push((fx.money > 0 ? '+' : '−') + U.money(Math.abs(fx.money)));
     [['rep', 'reputation'], ['morale', 'morale'], ['rel', 'reliability'], ['practice', 'practice'], ['portfolio', 'portfolio'], ['outreach', 'outreach']].forEach((x) => { if (fx[x[0]]) out.push(sign(fx[x[0]]) + ' ' + x[1]); });
     if (fx.train) out.push('students learn');
+    if (fx.work) out.push(Object.keys(fx.work).map((id) => D.sub(id).name).join(', ') + ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
     if (fx.skillUp) out.push('+' + fx.skillUp + ' skill for one student');
     if (fx.recruit) out.push('+' + fx.recruit + ' experienced student');
     if (fx.loseStudent) out.push('a student leaves');
@@ -751,7 +830,7 @@
     const opt = C.msgOptions(m)[index];
     if (!opt || !C.canChoose(opt)) return false;
     applyFx(opt.fx, m.vars);
-    m.done = true; m.choice = index; m.result = '';
+    m.done = true; m.choice = index; m.result = opt.after ? fill(opt.after, m.vars) : '';
     if (opt.risk) {
       const r = G.rand() < opt.risk.p ? opt.risk.win : opt.risk.lose;
       applyFx(r.fx, m.vars);
@@ -987,6 +1066,11 @@
     st.students.forEach((s) => { s.grade++; });
     const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) + (r.inspire ? 3 : 0), 2, Math.max(2, 15 - st.students.length));
     for (let i = 0; i < recruits && st.students.length < 15; i++) st.students.push(student(U.pick([9, 9, 9, 10]), 10, 32 + Math.floor(st.team.rep / 5)));
+    // FLL teams that have run a full season send kids up: freshmen who already know their way around a robot.
+    const fllGrads = (st.fll || []).filter((t) => t.since < st.season && G.rand() < 0.6).length;
+    for (let i = 0; i < fllGrads && st.students.length < 15; i++) st.students.push(student(9, 25, 45));
+    if (fllGrads) C.news(fllGrads + ' FLL graduate' + (fllGrads === 1 ? ' joins' : 's join') + ' the team as freshm' + (fllGrads === 1 ? 'an' : 'en') + '.');
+    if ((st.fll || []).length) { C.pay(D.FLL.renew * st.fll.length); C.news('FLL registration renewed for ' + st.fll.length + ' team' + (st.fll.length === 1 ? '' : 's') + ': ' + U.money(D.FLL.renew * st.fll.length) + '.'); }
     const kept = [];
     st.sponsors.forEach((s) => {
       if (kept.length < 6 && (r.inspire || G.rand() < 0.45 + st.team.rep / 300 + (r.met ? 0.15 : 0))) { kept.push(s); C.earn(s.amount); }
