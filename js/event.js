@@ -172,9 +172,13 @@
     if (judged) give('Connect Award', (id) => val(id, 'out'));
     if (judged) give('Design Award', (id) => robot(id));
     // Compass Award: recognises an adult mentor, so it does not use up a team award.
+    // If the students secretly nominated the head coach (you), their video goes in instead.
     const nominee = G.state.mentors.find((x) => x.name === G.state.compass);
+    const coach = ev.coachCompass ? 22 + G.state.morale * 0.25 + val('P', 'out') * 0.25 + G.Career.seasonHighs() * 3 : -99;
+    const mine = Math.max(coach, nominee ? nominee.skill * 11 + val('P', 'out') * 0.45 : -99);
     done.length = 0;
-    if (judged) give('Compass Award', (id) => (E.team(ev, id).isPlayer ? (nominee ? nominee.skill * 11 + val(id, 'out') * 0.45 : -99) : val(id, 'out') * 0.5 + val(id, 'port') * 0.3));
+    if (judged) give('Compass Award', (id) => (E.team(ev, id).isPlayer ? mine : val(id, 'out') * 0.5 + val(id, 'port') * 0.3));
+    const forCoach = ev.coachCompass && coach >= mine;
 
     const f = ev.series[2], win = f.wa === 2 ? f.a : f.b, lose = f.wa === 2 ? f.b : f.a;
     const adv = judged ? [ev.awards[0].id].concat(ev.alliances[win], ev.alliances[lose], [ev.awards[1].id], order) : [];
@@ -187,6 +191,8 @@
       result: ai < 0 ? 'Not selected' : ai === win ? 'Winning Alliance' : ai === lose ? 'Finalist' : 'Semifinalist',
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
+      coachCompass: forCoach && ev.awards.some((a) => a.id === 'P' && a.name === 'Compass Award'),
+      compassMentor: !forCoach && nominee ? nominee.name : null,
     };
   }
 

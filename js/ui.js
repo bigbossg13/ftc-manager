@@ -398,13 +398,27 @@
     }).join('');
     const grade = (r) => (r >= 78 ? 'A+' : r >= 66 ? 'A' : r >= 54 ? 'B' : r >= 42 ? 'C' : r >= 30 ? 'D' : 'E');
     const rivals = st.world.teams.slice().sort((a, b) => b.rating - a.rating).slice(0, 20).map((t) => '<tr><td>' + tname(t) + '</td><td>' + grade(t.rating) + '</td><td>' + (t.qr ? '<span class="tag a">Regional</span>' : '') + '</td></tr>').join('');
-    const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' + h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') + (h.inspire ? ' 🌟 World Inspire' : '') + '</td><td>' + (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
+    const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' + h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') + (h.inspire ? ' 🌟 World Inspire' : '') + (h.coachCompass ? ' 🧭 Coach Compass' : '') + '</td><td>' + (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
     return '<div class="grid"><div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar' + (C.region().id === 'home' ? '' : ' · ' + C.region().name + ' (' + (C.region().format === 'league' ? 'league' : 'qualifiers') + ', ' + C.region().worlds + ' Worlds spots)') + '</h3><div class="timeline"><div class="' + (st.kickoff ? '' : 'next') + '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') + '</div></div>' + cal + '</div></div>' +
       '<div class="card c7"><h3>The game</h3>' + (st.kickoff ? '<h2>' + D.game(st.game).name + '</h2>' + gameInfo(D.game(st.game)) : '<p class="muted">Revealed at kickoff.</p>') + '</div>' +
       '<div class="card c5"><h3>Top programs in ' + (C.region().id === 'home' ? 'your region' : C.region().name) + '</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>' +
       offCard() +
-      '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? '<div class="banners">' + st.banners.map((b) => '<div class="banner' + (b.epic ? ' epic' : '') + '"><b>' + b.text + '</b><span>' + b.sub + '</span><span>Season ' + b.season + '</span></div>').join('') + '</div>' : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' +
+      '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' +
       (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : '') + '</div>';
+  }
+
+  /** The banner wall, one row per season, newest first. */
+  function bannerWall() {
+    const st = G.state, seasons = [];
+    st.banners.forEach((b) => { if (!seasons.includes(b.season)) seasons.push(b.season); });
+    const banner = (b) => '<div class="banner' + (b.epic ? ' epic' : '') + (b.compass ? ' compass' : '') + (b.community ? ' community' : '') + '">' +
+      (b.compass ? '<i class="banner-icon">🧭</i>' : b.community ? '<i class="banner-icon">🏘️</i>' : '') + '<b>' + e(b.text) + '</b>' + (b.who ? '<span class="who">' + e(b.who) + '</span>' : '') + '<span>' + e(b.sub) + '</span></div>';
+    return seasons.sort((a, b) => b - a).map((n) => {
+      const h = n === st.season ? { year: st.year, game: st.game } : st.history.find((x) => x.season === n) || {};
+      const list = st.banners.filter((b) => b.season === n);
+      return '<div class="banner-season"><div class="banner-season-head"><b>Season ' + n + '</b>' + (h.year ? ' · ' + C.yearLabel(h.year) : '') + (h.game && (n !== st.season || st.kickoff) ? ' · ' + D.game(h.game).name : '') +
+        '<span class="muted"> · ' + list.length + ' banner' + (list.length === 1 ? '' : 's') + '</span></div><div class="banners">' + list.map(banner).join('') + '</div></div>';
+    }).join('');
   }
 
   /* ---------- Event ---------- */
@@ -524,28 +538,41 @@
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
       '<li>Every upgrade costs <b>reliability</b>. Spend hours on Test & Tune before an event or watch your robot die on the field.</li><li><b>Driver practice</b> makes cycles faster and penalties rarer.</li></ul>' +
       '<h2>Parts and the inbox</h2><ul><li>Every upgrade is built from <b>parts</b>. Starting an upgrade uses what is in your inventory and buys the rest. Parts cost ' + Math.round(D.IN_SEASON_MARKUP * 100) + '% more once the season starts, and the shop can <b>sell out</b> of a part for a week, most often right after kickoff. Upgrades never wait for parts: anything the shop is out of comes from a second vendor at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%. Stock up over the summer.</li><li>The <b>skill tree</b> on the Skills page is studied with team hours, in or out of season, and you can split hours across several skills at once. Skills are permanent: some make work go further, and the advanced design concepts cannot be built without theirs.</li><li><b>Offseason events</b> on the Season page are optional summer tournaments played with your <b>offseason robot</b>: rebuild last season\'s robot, or build one for an older game if you are new, in stages on the Build page. Sign up before the month they are held. The <b>drivetrain</b> is the one subsystem you can start building before kickoff, and the Build page also lists one-off <b>summer projects</b> (a summer camp, a code library, a sponsor tour and more).</li><li><b>FLL feeder teams</b> on the Team page cost team hours each turn but add outreach and, after a season, send freshmen who already know robots.</li><li><b>Field kits</b> are this season\'s game elements to practise on. Preorder one on the Parts &amp; Shop page before kickoff; afterwards they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.</li><li>Leftover parts carry over, and half of the parts on last year\'s robot are salvaged.</li><li>The <b>inbox</b> brings decisions: sponsor requests, breakdowns, student issues. You must answer them before the calendar moves on.</li></ul><h2>Events</h2><ul><li>Matches are 2 v 2: 30 seconds of autonomous, then two minutes of driving, with endgame tasks in the last 30 seconds.</li><li>Win = 2 ranking points, tie = 1. The top four teams become alliance captains and pick a partner each.</li>' +
-      '<li>Students who are not on the drive team form your <b>event crew</b>. Split them between scouts, who make your reports on other teams more accurate (their notes carry on to later events in the season, at half weight), and the pit, where each adds reliability. If you finish as a captain, the scouts recommend who to pick.</li><li>Playoffs are best-of-three semifinals and a final.</li><li>You can watch a match, quick-sim it, or simulate every remaining qualification match at once and pick the event up at alliance selection.</li><li>Advancement goes to the Inspire Award winner, the winning and finalist alliances, the Think Award winner, then by rank. Nominate a mentor on the Team screen for the Compass Award. The <b>World Inspire Award</b> is the highest honour in the game and transforms your program. A great portfolio and outreach record can carry a team with an average robot.</li>' +
+      '<li>Students who are not on the drive team form your <b>event crew</b>. Split them between scouts, who make your reports on other teams more accurate (their notes carry on to later events in the season, at half weight), and the pit, where each adds reliability. If you finish as a captain, the scouts recommend who to pick.</li><li>Playoffs are best-of-three semifinals and a final.</li><li>You can watch a match, quick-sim it, or simulate every remaining qualification match at once and pick the event up at alliance selection.</li><li>Advancement goes to the Inspire Award winner, the winning and finalist alliances, the Think Award winner, then by rank. Nominate a mentor on the Team screen for the Compass Award. After a great season your students might have plans of their own for it. The <b>World Inspire Award</b> is the highest honour in the game and transforms your program. A great portfolio and outreach record can carry a team with an average robot.</li>' +
       '<li>During a live match you can make <b>coach calls</b>: push for speed at the risk of breakdowns and penalties, play it safe, or send the robot to the endgame early.</li></ul>' +
       '<h2>The long game</h2><ul><li>Meeting your season goal brings a grant and reputation. Reputation unlocks better sponsors, mentors and recruits.</li><li>Seniors graduate. Train the younger students before you need them.</li><li>The <b>program</b> grows in four tiers, from garage club to flagship program, as you build seasons, reputation and banners. Each tier brings school funding every season and a bigger roster. From the second tier you can start a <b>B team</b> on the Team page: it costs money and coaching hours, plays the autumn qualifier on its own and sends trained students up to the main team.</li><li><b>Alumni</b> stay in touch. Some years later they may come back as discounted mentors, judges, sponsors with a soft spot for you, fund drives, or coaches of a rival team.</li><li>The <b>robot wears out</b>: every match and hour of driving adds wear, which costs reliability and, when heavy, performance. Assign Maintenance hours to fix it. Before each event the robot goes through <b>inspection</b>: a fresh upgrade, a half-built project, low reliability or heavy wear raise the chance it misses your first match or two.</li></ul>' +
       '<h2>Save</h2><p>The game autosaves in this browser after every action. Download a copy to keep it safe, move it to another computer or browser, or go back to an earlier point later.</p><div class="row">' + btn('Download save file', 'exportSave', undefined, { cls: 'primary' }) + btn('Load from file', 'importSave') + btn('Delete save and return to menu', 'wipe') + '</div></div>';
+  }
+
+  /** An event's awards, naming who a Compass Award went to. */
+  const awardNames = (s) => s.awards.map((a) => (a === 'Compass Award' && s.coachCompass ? 'Compass Award (Head Coach)' : a === 'Compass Award' && s.compassMentor ? 'Compass Award (' + e(s.compassMentor) + ')' : a));
+  /** The moments the students made happen, for the season review. */
+  function reviewHighlights(r) {
+    const out = [];
+    if (r.coachCompass) out.push('<div class="highlight compass">🧭 <b>Your students secretly nominated you for the Compass Award, and you won it</b> at the ' + e(r.coachCompass) + '.</div>');
+    (r.mentorCompass || []).forEach((x) => out.push('<div class="highlight compass">🧭 <b>' + e(x.name) + '</b> won the Compass Award at the ' + e(x.event) + '.</div>'));
+    if (r.community) out.push('<div class="highlight community">🏘️ The students entered the team for the town\'s <b>Community Spirit Award</b> on their own, and won it.</div>');
+    if (r.gift) out.push('<div class="highlight gift">🎁 <b>A parting gift.</b> ' + e(r.gift.text) + ', with a note: <i>' + e(r.gift.note) + '</i></div>');
+    return out.join('');
   }
 
   /* ---------- Modals ---------- */
   function modal() {
     const st = G.state;
     if (st.modal === 'congrats' && st.congrats) {
-      const c = st.congrats, icon = { worldInspire: '🌟', worldChamp: '🏆', inspire: '✨', win: '🏆' }[c.kind] || '🎉';
+      const c = st.congrats, icon = { worldInspire: '🌟', worldChamp: '🏆', inspire: '✨', win: '🏆', compass: '🧭', community: '🏘️' }[c.kind] || '🎉';
       const confetti = Array.from({ length: c.kind === 'worldInspire' || c.kind === 'worldChamp' ? 60 : 30 }, (_, i) =>
         '<i style="left:' + ((i * 37) % 100) + '%;animation-delay:' + ((i * 0.13) % 2.4).toFixed(2) + 's;background:' + ['#ffd34d', '#ff8a3d', '#46c37b', '#3e7bfa', '#e5484d', '#d6409f'][i % 6] + '"></i>').join('');
-      return '<div class="veil congrats-veil"><div class="confetti">' + confetti + '</div><div class="modal congrats ' + c.kind + '"><div class="congrats-icon">' + icon + '</div><h3>Congratulations, ' + e(st.team.name) + '!</h3>' +
-        '<div class="gamename' + (c.kind === 'worldInspire' || c.kind === 'inspire' ? ' inspire' : '') + '">' + e(c.title) + '</div><div class="muted">' + e(c.event) + '</div>' +
+      return '<div class="veil congrats-veil"><div class="confetti">' + confetti + '</div><div class="modal congrats ' + c.kind + '"><div class="congrats-icon">' + icon + '</div><h3>' + (c.hello ? e(c.hello) : 'Congratulations, ' + e(st.team.name) + '!') + '</h3>' +
+        '<div class="gamename' + (c.kind === 'worldInspire' || c.kind === 'inspire' ? ' inspire' : c.kind === 'compass' ? ' compass' : c.kind === 'community' ? ' community' : '') + '">' + e(c.title) + '</div><div class="muted">' + e(c.event) + '</div>' +
         '<ul>' + c.lines.map((l) => '<li>' + e(l) + '</li>').join('') + '</ul>' +
         '<div class="row" style="margin-top:14px;justify-content:center">' + btn('Celebrate and carry on ▶', 'closeCongrats', undefined, { cls: 'primary big' }) + '</div></div></div>';
     }
     if (st.phase === 'review' && st.review) {
       const r = st.review;
       return '<div class="veil"><div class="modal"><h3>Season ' + st.season + ' review</h3>' + (r.inspire ? '<div class="gamename inspire">🌟 WORLD INSPIRE AWARD 🌟</div><p class="good">The highest honour in the sport. +25 reputation, a $15,000 windfall, every student\'s skills up, all sponsors renew and new ones come calling.</p>' : '') + (r.champion ? '<div class="gamename">🏆 WORLD CHAMPIONS</div>' : r.inspire ? '' : '<h2>' + e(st.team.name) + '</h2>') +
-        '<table>' + (r.events.length ? r.events.map((x) => '<tr><td>' + x.name + '</td><td class="right">Rank ' + x.s.rank + '/' + x.s.of + ' · ' + x.s.result + (x.s.awards.length ? ' · ' + x.s.awards.join(', ') : '') + '</td></tr>').join('') : '<tr><td>No events played</td></tr>') + '</table>' +
+        '<table>' + (r.events.length ? r.events.map((x) => '<tr><td>' + x.name + '</td><td class="right">Rank ' + x.s.rank + '/' + x.s.of + ' · ' + x.s.result + (x.s.awards.length ? ' · ' + awardNames(x.s).join(', ') : '') + '</td></tr>').join('') : '<tr><td>No events played</td></tr>') + '</table>' +
+        reviewHighlights(r) +
         '<p style="margin-top:12px"><b>Goal:</b> ' + r.goal + ' — ' + (r.met ? '<span class="good">met. Grant of ' + U.money(r.grant) + ', reputation +' + r.rep + '.</span>' : '<span class="bad">missed. Reputation ' + r.rep + '.</span>') + '</p>' +
         '<p>Income ' + U.money(r.income) + ' · Spent ' + U.money(r.spent) + '</p>' +
         '<p>' + (r.graduating.length ? 'Graduating: ' + r.graduating.map(e).join(', ') + '.' : 'Nobody graduates this year.') + '</p>' +
@@ -638,7 +665,7 @@
     dismiss(v) { C.dismiss(+v); },
     pitch(v) { C.pitch(+v); },
     buy(v) { C.buy(v); },
-    closeCongrats() { G.state.modal = null; G.state.congrats = null; },
+    closeCongrats() { C.closeCongrats(); },
     coachMentor(v) { C.setMentorCoach(+v); },
     clearCoach() { C.clearMentorCoach(); },
     closeKickoff() { G.state.modal = null; UI.tab = 'build'; },
