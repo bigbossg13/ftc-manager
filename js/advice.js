@@ -64,7 +64,7 @@
     if (subId === 'endgame') game.end.forEach((e) => { if (e.req > 0 && from < e.req && to >= e.req) out.push('reaches ' + e.name.toLowerCase()); });
     if (subId === 'software') {
       if (game.autoBonus && from < game.autoBonus.req && to >= game.autoBonus.req) out.push('unlocks ' + game.autoBonus.name.toLowerCase());
-      if (Math.floor(to / 28) > Math.floor(from / 28)) out.push('one more ' + game.element + ' in autonomous');
+      if (Math.floor(to / 28) > Math.floor(from / 28)) out.push('scores one more ' + game.element + ' in autonomous');
     }
     return out;
   }
