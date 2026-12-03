@@ -589,7 +589,7 @@
   D.HOME_REGIONS = [
     rg('texas', 'Texas', 'qual', 7, 8, 1.3, 1.15, 'One of the biggest and deepest regions anywhere. Lots of Worlds spots, lots of elite teams, and long drives between events.'),
     rg('california', 'California', 'qual', 6, 6, 1.2, 1.3, 'Several strong sub-regions and tech-industry sponsors, at California prices.'),
-    rg('washington', 'Washington', 'qual', 3, 4, 1.0, 1.1, 'A strong, well-run region with a good share of Worlds regulars.'),
+    rg('washington', 'Washington', 'league', 5, 5, 1.0, 1.1, 'A league region with a deep, competitive field and plenty of Worlds regulars. League nights are where the work gets tested.'),
     rg('michigan', 'Michigan', 'league', 1, 4, 0.9, 1.0, 'Leagues and qualifiers side by side, with short trips. Michigan is FRC country, so the FTC field is mid-sized.'),
     rg('newyork', 'New York', 'league', 0, 4, 1.0, 1.2, 'League meets in a busy region with well-off sponsors.'),
     rg('ontario', 'Ontario', 'league', -1, 3, 1.1, 0.95, 'League play spread over a big province.'),
