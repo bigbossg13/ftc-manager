@@ -604,7 +604,7 @@
     st.recentHap = st.recentHap || [];
     const ok = D.HAPPENINGS.filter((h) => !st.recentHap.includes(h.id) && eligible(h, pre));
     if (!ok.length) return;
-    const h = U.pick(ok), vars = pickVars(), fx = scaleFx(h.fx, 0.7 + G.rand() * 0.65);
+    const h = U.pick(ok), vars = Object.assign(pickVars(), h.skill ? { skill: h.skill } : {}), fx = scaleFx(h.fx, 0.7 + G.rand() * 0.65);
     vars.skillName = SKILL_WORDS[vars.skill];
     applyFx(fx, vars);
     const body = fill(h.body.replace('{skill}', '{skillName}'), vars), what = C.fxText(fx);

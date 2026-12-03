@@ -450,6 +450,8 @@
       options: [o('Update now', { hours: -3 }, { p: 0.75, win: { fx: { rel: 3 }, text: 'Smooth update and fewer disconnects.' }, lose: { fx: { rel: -6 }, text: 'The update broke the IMU code.' } }), o('Wait until after the next event')] },
     { id: 'merch', when: 'any', from: 'Students', title: 'Team merch store', body: 'A student designed stickers and hoodies and wants to sell them.',
       options: [o('Open the store', { money: -150 }, { p: 0.6, win: { fx: { money: 450, rep: 1 }, text: 'Sold out: $450 back.' }, lose: { fx: { money: 60 }, text: 'Slow sales. $60 back and a box of hoodies.' } }), o('Not now')] },
+    { id: 'discord', when: 'season', from: 'The FTC Discord', title: '"Is this even legal?"', body: 'Someone posted a blurry photo of your robot on the FTC Discord asking if it is legal. 63 replies so far. Nobody in the thread has opened the game manual.',
+      options: [o('Post a calm reply with the rule numbers', { hours: -2, rep: 1, outreach: 2 }), o('Reply with a meme', {}, { p: 0.5, win: { fx: { morale: 7, rep: 1 }, text: 'The meme got 200 reactions. The team is now briefly Discord famous.' }, lose: { fx: { rep: -1, morale: 3 }, text: 'A moderator deleted it. The students maintain it was worth it.' } }), o('Close the tab and go build', { morale: 2 })] },
   ];
   /* ---- Happenings: things that just happen, with no decision. Picked at random on
      some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
@@ -469,6 +471,7 @@
     { id: 'found', when: 'any', title: 'Hidden stash', body: 'Cleaning the workshop turned up a box of forgotten parts.', fx: { parts: { hardware: 4, structure: 2 } } },
     { id: 'stolen', when: 'any', title: 'Missing tools', body: 'Some tools went missing from the workshop and had to be replaced.', fx: { money: -120 } },
     { id: 'drama', when: 'any', title: 'Team drama', body: 'A falling-out between two students has the whole team on edge.', fx: { morale: -6 } },
+    { id: 'discordhelp', when: 'any', skill: 'soft', title: 'A Discord legend', body: 'A stranger on the FTC Discord stayed up until 2 a.m. helping {student} fix the autonomous. Nobody knows their real name. {student} is now much better at {skill}.', fx: { skillUp: 7 } },
     { id: 'insight', when: 'season', need: 'robot', title: 'Practice insight', body: 'The drive team found a faster cycle path while practising.', fx: { practice: 5 } },
   ];
   /* Starting situations. skill is added to every starting student's skills. */
