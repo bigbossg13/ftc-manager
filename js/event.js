@@ -5,11 +5,27 @@
   const E = (G.Event = {});
   const SLOTS = { qual: 6, league: 5, regional: 5, worlds: 0, offseason: 0 };
   const ROUNDS = { qual: 5, meet: 5, league: 5, regional: 6, worlds: 6, offseason: 4 };
+  /** Playoff alliances by playoff-eligible teams (game manual, Table 13-2). */
+  E.allianceCount = (n) => (n <= 10 ? 2 : n <= 20 ? 4 : n <= 40 ? 6 : 8);
+  /* Double-elimination brackets from the game manual (Tables 13-4 to 13-6).
+     Each match: [red, blue, round, upper/lower, place of the loser if it is knocked out].
+     'A3' is alliance 3, 'W2' the winner of match 2, 'L2' its loser. The two alliances
+     left afterwards meet in the finals, played until one of them has lost twice
+     (with 2 alliances the whole playoff is that final: best of three). */
+  const BRACKETS = {
+    2: [],
+    4: [['A1', 'A4', 1, 'U'], ['A2', 'A3', 1, 'U'], ['L1', 'L2', 2, 'L', '4th place'], ['W1', 'W2', 2, 'U'], ['L4', 'W3', 3, 'L', '3rd place']],
+    6: [['A4', 'A5', 1, 'U'], ['A3', 'A6', 1, 'U'], ['A1', 'W1', 2, 'U'], ['A2', 'W2', 2, 'U'], ['L3', 'L2', 3, 'L', 'Tied 5th'], ['L4', 'L1', 3, 'L', 'Tied 5th'],
+      ['W3', 'W4', 4, 'U'], ['W6', 'W5', 4, 'L', '4th place'], ['L7', 'W8', 5, 'L', '3rd place']],
+    8: [['A1', 'A8', 1, 'U'], ['A4', 'A5', 1, 'U'], ['A2', 'A7', 1, 'U'], ['A3', 'A6', 1, 'U'], ['L1', 'L2', 2, 'L', 'Tied 7th'], ['L3', 'L4', 2, 'L', 'Tied 7th'],
+      ['W1', 'W2', 2, 'U'], ['W3', 'W4', 2, 'U'], ['L7', 'W6', 3, 'L', 'Tied 5th'], ['L8', 'W5', 3, 'L', 'Tied 5th'], ['W7', 'W8', 4, 'U'], ['W10', 'W9', 4, 'L', '4th place'],
+      ['L11', 'W12', 5, 'L', '3rd place']],
+  };
 
   /** entries: [{ id, num, name, perf?, port, out, isPlayer? }], count divisible by 4 */
   E.create = function (type, name, entries, carried) {
     const ev = { type, name, teams: entries, stage: 'quals', mi: 0, schedule: [], stats: {}, feed: [],
-      sel: null, alliances: null, series: null, awards: null, advancing: [], summary: null, playerPick: null,
+      sel: null, alliances: null, bracket: null, awards: null, advancing: [], summary: null, playerPick: null,
       scoutSeed: Math.floor(G.rand() * 1e9), scouts: null, crewLocked: false };
     // League play: standings carry over from earlier meets.
     entries.forEach((t) => { ev.stats[t.id] = Object.assign({ w: 0, l: 0, t: 0, rp: 0, pf: 0, n: 0, contrib: 0 }, carried && carried[t.id]); });
@@ -54,13 +70,17 @@
       }));
       ev.mi++;
     } else {
-      const s = ev.series[m.series];
-      if (res.winner === 0) s.wa++; else if (res.winner === 1) s.wb++;
-      s.games.push(m.res);
-      if (s.wa === 2 || s.wb === 2) {
-        const w = s.wa === 2 ? s.a : s.b;
-        ev.feed.push(s.name + ': Alliance ' + (w + 1) + ' wins ' + Math.max(s.wa, s.wb) + '-' + Math.min(s.wa, s.wb));
-      }
+      const b = ev.bracket, red = m.ra, blue = m.ba;
+      b.played.push({ label: m.label, red, blue, r: res.r, b: res.b });
+      // A tie is replayed until there is a winner.
+      if (res.winner !== 0 && res.winner !== 1) { ev.feed.push(m.label + ': tie, ' + res.r + '-' + res.b + '. The match is replayed.'); return; }
+      const win = res.winner === 0 ? red : blue, lose = res.winner === 0 ? blue : red;
+      if (m.bi >= 0) { b.w[m.bi] = win; b.l[m.bi] = lose; }
+      b.losses[lose]++;
+      ev.feed.push(m.label + ': Alliance ' + (win + 1) + ' beats Alliance ' + (lose + 1) + ', ' + Math.max(res.r, res.b) + '-' + Math.min(res.r, res.b));
+      if (b.losses[lose] >= 2) b.place[lose] = m.bi >= 0 ? BRACKETS[b.size][m.bi][4] : 'Finalist';
+      if (m.bi < 0 && b.losses[lose] >= 2) { b.place[win] = 'Winning Alliance'; b.champ = win; b.runnerUp = lose; }
+      b.next = m.bi >= 0 ? m.bi + 1 : b.next;
     }
   };
 
@@ -112,7 +132,8 @@
 
   function selectStep(ev) {
     const sel = ev.sel;
-    while (sel.alliances.length < 4) {
+    if (!ev.nAlliances) ev.nAlliances = 4; // saved mid-selection before alliance counts scaled with the field
+    while (sel.alliances.length < ev.nAlliances) {
       const used = taken(ev);
       const cap = sel.order.find((id) => !used.includes(id));
       // A team that declined an invitation cannot be picked again, though it can still captain.
@@ -126,6 +147,17 @@
           // Captains scout by average contribution, imperfectly.
           let best = -1;
           avail.forEach((id) => { const v = (E.avg(ev, id) + 3) * (0.8 + 0.4 * G.rand()); if (v > best) { best = v; ev.aiPick = id; } });
+        }
+        // A team that would captain an alliance of its own may turn the invitation down (it then cannot be picked).
+        if (ev.aiPick !== 'P') {
+          const used2 = taken(ev), left = ev.nAlliances - sel.alliances.length;
+          const ahead = sel.order.filter((id) => id !== cap && !used2.includes(id)).indexOf(ev.aiPick);
+          if (ahead >= 0 && ahead < left - 1 && G.rand() < 0.3) {
+            (ev.declined = ev.declined || []).push(ev.aiPick);
+            ev.feed.push(E.team(ev, ev.aiPick).num + ' declines ' + E.team(ev, cap).num + ' to lead an alliance of its own.');
+            ev.aiPick = null;
+            continue;
+          }
         }
         if (ev.aiPick === 'P') {
           if (ev.inviteAnswer == null) return { need: 'invite', from: cap, seed: sel.alliances.length + 1 };
@@ -145,14 +177,22 @@
     return null;
   }
 
-  function nextSeries(ev) {
-    const [s1, s2, f] = ev.series;
-    const won = (s) => (s.wa === 2 ? s.a : s.wb === 2 ? s.b : -1);
-    if (won(s1) < 0) return 0;
-    if (won(s2) < 0) return 1;
-    if (f.a < 0) { const x = won(s1), y = won(s2); f.a = Math.min(x, y); f.b = Math.max(x, y); }
-    return won(f) < 0 ? 2 : -1;
+  /** The next playoff match to play, or null once there is a winner. */
+  function nextPlayoff(ev) {
+    const b = ev.bracket, defs = BRACKETS[b.size];
+    if (b.champ != null) return null;
+    const who = (src) => (src[0] === 'A' ? +src.slice(1) - 1 : src[0] === 'W' ? b.w[+src.slice(1) - 1] : b.l[+src.slice(1) - 1]);
+    if (b.next < defs.length) {
+      const d = defs[b.next];
+      return { bi: b.next, ra: who(d[0]), ba: who(d[1]), label: (d[3] === 'U' ? 'Upper' : 'Lower') + ' bracket · Match ' + (b.next + 1) };
+    }
+    // Finals: the upper-bracket winner (no losses) on red against the lower-bracket winner, until one has lost twice.
+    const alive = b.alliances.map((_, i) => i).filter((i) => b.losses[i] < 2).sort((x, y) => b.losses[x] - b.losses[y] || x - y);
+    const n = b.played.filter((p) => p.label.indexOf('Finals') === 0).length + 1;
+    return { bi: -1, ra: alive[0], ba: alive[1], label: 'Finals ' + n };
   }
+  /** Where an alliance finished in the playoffs. */
+  E.place = (ev, i) => (ev.bracket && ev.bracket.place[i]) || '';
 
   function awards(ev) {
     const order = E.rankings(ev), n = order.length, done = [];
@@ -182,7 +222,7 @@
     if (judged) give('Compass Award', (id) => (E.team(ev, id).isPlayer ? mine : val(id, 'out') * 0.5 + val(id, 'port') * 0.3));
     const forCoach = ev.coachCompass && coach >= mine;
 
-    const f = ev.series[2], win = f.wa === 2 ? f.a : f.b, lose = f.wa === 2 ? f.b : f.a;
+    const win = ev.bracket.champ, lose = ev.bracket.runnerUp;
     const adv = judged ? [ev.awards[0].id].concat(ev.alliances[win], ev.alliances[lose], [ev.awards[1].id], order) : [];
     adv.forEach((id) => { if (ev.advancing.length < (ev.slots || SLOTS[ev.type]) && !ev.advancing.includes(id)) ev.advancing.push(id); });
     // The next teams in line after the Worlds spots are invited to a Premier Event.
@@ -193,7 +233,7 @@
     const s = ev.stats.P;
     ev.summary = {
       rank: order.indexOf('P') + 1, of: n, record: s.w + '-' + s.l + '-' + s.t, seed: ai + 1,
-      result: ai < 0 ? 'Not selected' : ai === win ? 'Winning Alliance' : ai === lose ? 'Finalist' : 'Semifinalist',
+      result: ai < 0 ? 'Not selected' : E.place(ev, ai),
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
       premier: (ev.premierInv || []).includes('P'),
@@ -218,7 +258,8 @@
         if (ev.mi >= ev.schedule.length) {
           ev.stage = 'selection';
           ev.sel = { order: E.rankings(ev), alliances: [] };
-          ev.feed.push('Qualification matches complete. Alliance selection begins.');
+          ev.nAlliances = E.allianceCount(ev.teams.length);
+          ev.feed.push('Qualification matches complete. Alliance selection begins: ' + ev.teams.length + ' teams form ' + ev.nAlliances + ' alliances.');
           continue;
         }
         const m = ev.schedule[ev.mi];
@@ -228,13 +269,15 @@
         const r = selectStep(ev);
         if (r) return r;
         ev.alliances = ev.sel.alliances;
-        ev.series = ['Semifinal 1', 'Semifinal 2', 'Final'].map((name, i) => ({ name, a: [0, 1, -1][i], b: [3, 2, -1][i], wa: 0, wb: 0, games: [] }));
+        const k = ev.alliances.length;
+        ev.bracket = { size: k, alliances: ev.alliances, next: 0, w: [], l: [], losses: ev.alliances.map(() => 0), place: {}, played: [], champ: null, runnerUp: null };
         ev.stage = 'playoffs';
       } else if (ev.stage === 'playoffs') {
-        const si = nextSeries(ev);
-        if (si < 0) { ev.stage = 'awards'; continue; }
-        const s = ev.series[si];
-        const m = { kind: 'playoff', series: si, label: s.name + ' - Match ' + (s.games.length + 1), red: ev.alliances[s.a], blue: ev.alliances[s.b], res: null };
+        // Saved mid-playoffs under the old best-of-three format: restart the playoffs as a bracket.
+        if (!ev.bracket) { ev.bracket = { size: ev.alliances.length, alliances: ev.alliances, next: 0, w: [], l: [], losses: ev.alliances.map(() => 0), place: {}, played: [], champ: null, runnerUp: null }; delete ev.series; }
+        const p = nextPlayoff(ev);
+        if (!p) { ev.stage = 'awards'; continue; }
+        const m = { kind: 'playoff', bi: p.bi, ra: p.ra, ba: p.ba, label: p.label, red: ev.alliances[p.ra], blue: ev.alliances[p.ba], res: null };
         if (E.hasPlayer(m)) return { need: 'match', match: m };
         E.complete(ev, m, G.Match.run(E.build(ev, m)));
       } else if (ev.stage === 'awards') {

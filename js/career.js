@@ -570,7 +570,7 @@
     const b = st.bteam;
     const field = U.shuffle(st.world.teams).slice(0, 23).map((t) => t.rating * W_PROGRESS(st.week) + U.bell() * 8);
     const mine = C.bteamRating() + U.bell() * 8, rank = 1 + field.filter((v) => v > mine).length;
-    const roll = G.rand(), result = rank <= 2 ? (roll < 0.45 ? 'Winning Alliance' : roll < 0.8 ? 'Finalist' : 'Semifinalist') : rank <= 6 ? (roll < 0.15 ? 'Winning Alliance' : roll < 0.4 ? 'Finalist' : 'Semifinalist') : rank <= 10 && roll < 0.4 ? 'Semifinalist' : 'Not selected';
+    const roll = G.rand(), result = rank <= 2 ? (roll < 0.45 ? 'Winning Alliance' : roll < 0.8 ? 'Finalist' : '3rd place') : rank <= 6 ? (roll < 0.15 ? 'Winning Alliance' : roll < 0.4 ? 'Finalist' : '3rd place') : rank <= 10 && roll < 0.4 ? 'Semifinalist' : 'Not selected';
     b.history.push({ season: st.season, rank, result });
     C.rep(result === 'Winning Alliance' ? 2 : result === 'Not selected' ? 0 : 0.5);
     if (result === 'Winning Alliance') st.banners.push({ season: st.season, text: 'B team: Winning Alliance', sub: b.number + ' ' + b.name, bteam: true });
@@ -1247,7 +1247,7 @@
     }
     if (ev.type === 'offseason') {
       const o = st.offseason.find((x) => x.id === ev.offId);
-      const rep = (ev.premier ? { 'Winning Alliance': 7, Finalist: 5, Semifinalist: 3.5 }[s.result] || 1.5 : { 'Winning Alliance': 2, Finalist: 1.5, Semifinalist: 1 }[s.result] || 0);
+      const rep = (ev.premier ? { 'Winning Alliance': 7, Finalist: 5, '3rd place': 4, '4th place': 3.5, 'Tied 5th': 2.5, 'Tied 7th': 2 }[s.result] || 1.5 : { 'Winning Alliance': 2, Finalist: 1.5, '3rd place': 1.2, '4th place': 1, 'Tied 5th': 0.6, 'Tied 7th': 0.4 }[s.result] || 0);
       C.rep(rep);
       st.morale = U.clamp(st.morale + 3 + rep * 2, 5, 100);
       st.practice = Math.min(100, st.practice + 8);
@@ -1280,7 +1280,7 @@
       else if (a === 'Compass Award' && s.compassMentor) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: s.compassMentor, compass: true });
       else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
     });
-    let rep = { 'Winning Alliance': 4, Finalist: 3, Semifinalist: 1.5 }[s.result] || 0;
+    let rep = { 'Winning Alliance': 4, Finalist: 3, '3rd place': 2, '4th place': 1.5, 'Tied 5th': 1, 'Tied 7th': 0.7 }[s.result] || 0;
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
     C.rep(rep * mult);
