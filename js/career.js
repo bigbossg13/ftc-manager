@@ -56,7 +56,7 @@
   function openMentorMarket(st, announce) {
     st.mentorPool = makeMentors();
     alumMentor(st, announce);
-    if (announce) C.news('Mentor market: ' + st.mentorPool.length + ' new volunteers are available on the Team page until ' + (st.kickoff ? 'May' : 'kickoff') + '.');
+    if (announce) C.news('Mentor market: ' + st.mentorPool.length + ' new volunteers are available under Team → Mentors until ' + (st.kickoff ? 'May' : 'kickoff') + '.');
   }
   C.nextMentorMarket = () => (G.state.kickoff ? 'May, at the start of next season' : 'Kickoff in September');
   function pickGame(st) {
@@ -543,7 +543,7 @@
   };
   C.alumni = () => alumList(G.state);
   const yearsOut = (a) => G.state.year + 1 - a.year;
-  /** What an alum is up to now, for the Team page. */
+  /** What an alum is up to now, for the Alumni page. */
   C.alumStatus = function (a) {
     const st = G.state;
     if (st.mentors.some((m) => m.alum === a.name)) return 'Mentoring the team';
@@ -577,7 +577,7 @@
     const i = st.mentorPool.findIndex((m) => m.area === area);
     const m = { id: 'm' + Date.now().toString(36) + uid++, name: a.name, alum: a.name, bg: 'Alum, class of ' + a.year, area, skill, minRep: 0, cost: Math.round((100 + skill * 110) * 0.4 / 10) * 10 };
     if (i >= 0) st.mentorPool[i] = m; else st.mentorPool.push(m);
-    if (announce) C.news(a.name + ', class of ' + a.year + ', wants to come back and mentor. Find them in the mentor market on the Team page.');
+    if (announce) C.news(a.name + ', class of ' + a.year + ', wants to come back and mentor. Find them under Team → Mentors.');
   }
   /** Sponsor offer from an alum's company. */
   function alumOffer(st, offers) {

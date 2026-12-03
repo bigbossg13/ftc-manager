@@ -200,3 +200,16 @@ details.older summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .node.compact { padding: 8px 12px; }
 .node.compact b { font-weight: 600; }
 .node.compact .tag { margin-left: 6px; }
+
+/* Sub-tabs: the pages of the current section */
+.subnav { border-top: 1px solid var(--line); background: #0e1117cc; }
+.subnav-in { max-width: 1180px; margin: 0 auto; padding: 5px 16px; display: flex; gap: 6px; overflow-x: auto; }
+.subnav button { background: none; border: 1px solid transparent; border-radius: 99px; padding: 4px 12px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.subnav button.on { background: var(--panel2); border-color: var(--accent); color: var(--text); font-weight: 400; }
+
+/* HQ: decisions answered in place */
+.decisions .msg { margin-bottom: 10px; }
+
+/* Build: skills in progress under Skill Development */
+tr.sub td { padding-top: 4px; padding-bottom: 4px; font-size: 14px; }
+tr.sub .bar { margin-top: 3px; max-width: 160px; }
