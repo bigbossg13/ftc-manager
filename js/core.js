@@ -28,6 +28,8 @@
 
   const U = (G.U = {});
   U.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /** 1 → '1st', 2 → '2nd', 11 → '11th'. */
+  U.ordinal = (n) => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   U.rint = (a, b, r) => a + Math.floor((r || G.rand)() * (b - a + 1));
   U.pick = (arr, r) => arr[Math.floor((r || G.rand)() * arr.length)];
   /** Roughly normal value in [-1,1]. */

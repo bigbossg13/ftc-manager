@@ -633,6 +633,21 @@
       '<p class="muted" style="margin-top:6px">' + (lock ? 'Locked in for this event.' : 'Set before your first match; it stays for the event.') + ' The ' + pool + ' students not on the drive team make up the crew.</p></div>';
   }
 
+  /** The da Vinci field at Worlds: division winners in a round robin, then the top two in the finals. */
+  function daVinci(ev) {
+    const g = ev.grand, h = '<h3 style="margin-top:12px">da Vinci field: division winners</h3>';
+    // Saves from before the round robin keep their old finals until the da Vinci field restarts.
+    if (!g || !g.table) return h + '<p class="muted" style="margin:0">Once all ' + (E.others(ev).length + 1) + ' divisions finish, their winning alliances meet on the da Vinci field, records reset: a round robin where every alliance plays every other once, then the top two play the finals, first to two wins.</p>';
+    const me = (i) => g.teams[i].includes('P');
+    const rows = E.grandOrder(g).map((i, k) => '<tr class="' + (me(i) ? 'me' : '') + '"><td class="num">' + (k + 1) + '</td><td>' + g.div[i] + ' <span class="muted">' + nums(ev, g.teams[i]) + '</span></td><td class="num">' + g.table[i].w + '-' + g.table[i].l + '-' + g.table[i].t + '</td><td class="num">' + g.table[i].rp + '</td></tr>').join('');
+    const left = g.rr.length - g.ri;
+    const games = g.played.slice().reverse().slice(0, 10).map((p) => '<tr class="' + (me(p.a) || me(p.c) ? 'me' : '') + '"><td>' + (p.fin ? p.label.replace('da Vinci finals', 'Finals') : 'RR') + '</td><td class="num right"><span class="' + (p.r > p.b ? 'good' : '') + '">' + g.div[p.a] + ' ' + p.r + '</span> - <span class="' + (p.b > p.r ? 'good' : '') + '">' + p.b + ' ' + g.div[p.c] + '</span></td></tr>').join('');
+    return h + (g.rr.length ? '<table><tr><th>#</th><th>Division</th><th>W-L-T</th><th>RP</th></tr>' + rows + '</table>' +
+        '<p class="muted" style="margin:4px 0">' + (left ? left + ' round-robin match' + (left === 1 ? '' : 'es') + ' left. Ranked by ranking points, then points scored; the top two meet in the finals.' : 'Finals: ' + g.div[g.final.a[0]] + ' vs ' + g.div[g.final.a[1]] + ', first to two wins.') + '</p>' : '') +
+      (games ? '<table>' + games + '</table>' : '') +
+      (g.champ != null ? '<p class="good" style="margin:6px 0 0">The ' + g.div[g.champ] + ' Division alliance are World Champions.</p>' : '');
+  }
+
   function eventScreen() {
     const ev = G.state.event;
     if (!ev) return '<div class="card">No event in progress.</div>';
@@ -642,13 +657,10 @@
     if (ev.alliances) {
       bracket = '<div class="card" style="margin-bottom:14px"><h3>Playoffs</h3>' + ev.alliances.map((a, i) => '<div class="' + (a.includes('P') ? 'good' : '') + '"><span class="muted">A' + (i + 1) + '</span> ' + nums(ev, a) + (E.place(ev, i) ? ' <span class="muted">· ' + E.place(ev, i) + '</span>' : ev.bracket && ev.bracket.losses[i] ? ' <span class="muted">· lower bracket</span>' : '') + '</div>').join('') +
         '<table style="margin-top:8px">' + ev.bracket.played.map((p) => '<tr class="' + (ev.alliances[p.red].includes('P') || ev.alliances[p.blue].includes('P') ? 'me' : '') + '"><td>' + p.label.replace(' bracket · Match ', ' M') + '</td><td class="num right"><span class="' + (p.r > p.b ? 'good' : '') + '">A' + (p.red + 1) + ' ' + p.r + '</span> - <span class="' + (p.b > p.r ? 'good' : '') + '">' + p.b + ' A' + (p.blue + 1) + '</span></td></tr>').join('') + '</table>' +
-        (ev.other ? '<h3 style="margin-top:12px">Finals: division winners</h3>' + (ev.grand ? '<div><span class="muted">' + ev.grand.div[0] + '</span> ' + nums(ev, ev.grand.teams[0]) + ' <span class="muted">vs</span> <span class="muted">' + ev.grand.div[1] + '</span> ' + nums(ev, ev.grand.teams[1]) + '</div><table>' +
-          ev.grand.played.map((p) => '<tr class="' + (ev.grand.teams[0].includes('P') ? 'me' : '') + '"><td>' + p.label + '</td><td class="num right"><span class="' + (p.r > p.b ? 'good' : '') + '">' + ev.grand.div[0] + ' ' + p.r + '</span> - <span class="' + (p.b > p.r ? 'good' : '') + '">' + p.b + ' ' + ev.grand.div[1] + '</span></td></tr>').join('') + '</table>' +
-          (ev.grand.champ != null ? '<p class="good" style="margin:6px 0 0">The ' + ev.grand.div[ev.grand.champ] + ' Division alliance are World Champions.</p>' : '')
-          : '<p class="muted" style="margin:0">The ' + ev.division + ' and ' + ev.other.division + ' Division winners meet once both divisions finish. Records reset; first to two wins.</p>') : '') +
-        tip('Double elimination: an alliance is out after its second loss. The finals go on until one finalist has lost twice, so the upper-bracket winner can afford one loss there.') + '</div>';
+        tip('Double elimination: an alliance is out after its second loss. The finals go on until one finalist has lost twice, so the upper-bracket winner can afford one loss there.') +
+        (E.others(ev).length ? daVinci(ev) : '') + '</div>';
     }
-    return '<div class="grid"><div class="card c8"><div class="muted">' + ev.name + (ev.division ? ' · ' + ev.division + ' Division (' + ev.teams.length + ' of ' + (ev.teams.length + ev.other.teams.length) + ' teams)' : ' · ' + ev.teams.length + ' teams') + '</div>' + eventMain(ev) + '</div>' +
+    return '<div class="grid"><div class="card c8"><div class="muted">' + ev.name + (ev.division ? ' · ' + ev.division + ' Division (' + ev.teams.length + ' of ' + E.others(ev).reduce((n, o) => n + o.teams.length, ev.teams.length) + ' teams)' : ' · ' + ev.teams.length + ' teams') + '</div>' + eventMain(ev) + '</div>' +
       '<div class="c4">' + bracket + crewCard(ev) + '<div class="card" style="margin-bottom:14px"><h3>Rankings</h3><div style="max-height:380px;overflow:auto"><table><tr><th>#</th><th>Team</th><th>W-L-T</th><th>RP</th><th>Avg</th></tr>' + ranks + '</table></div></div>' +
       (ev.feed.length ? '<div class="card"><h3>Event feed</h3><ul class="news">' + ev.feed.slice().reverse().map((f) => '<li>' + e(f) + '</li>').join('') + '</ul></div>' : '') + '</div></div>';
   }
@@ -660,7 +672,7 @@
       '<li class="phone">On a phone the five sections sit in a bar at the bottom of the screen, and the pages of the section you are in sit under the header.</li></ul>' +
       '<p class="phone">' + btn('Tips: ' + (UI.tipsOn() ? 'on' : 'off'), 'tips', undefined, { cls: 'small' }) + ' <span class="muted">shows or hides the explanations on every page.</span></p>' +
       '<h2>The season</h2><ul><li><b>Offseason (' + D.MONTHS[0] + ' to ' + D.MONTHS[D.MONTHS.length - 1] + '):</b> one turn is a month. Raise money, pitch sponsors, bring on mentors, train students and buy parts at list price. Vendors launch new products in ' + D.MONTHS[D.VENDOR_MONTH] + '.</li><li><b>Kickoff (September):</b> the game is revealed and turns become weekly. Read the scoring: every game rewards different robots.</li>' +
-      '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to your region\'s championship (week ' + D.WEEKS.regional + '), and from there to the World Championship (week ' + D.WEEKS.worlds + '). How many teams go on to Worlds depends on your region. Worlds runs as two divisions of ' + D.WORLDS_DIVISION_SIZE + ' teams, each with its own qualification matches and playoffs; the two division winners meet in the finals, first to two wins. You keep improving the robot between events.</li></ul>' +
+      '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to your region\'s championship (week ' + D.WEEKS.regional + '), and from there to the World Championship (week ' + D.WEEKS.worlds + '). How many teams go on to Worlds depends on your region. Worlds runs as ' + D.WORLDS_DIVISIONS.length + ' divisions of ' + D.WORLDS_DIVISION_SIZE + ' teams, each with its own qualification matches and playoffs. The division winners then meet on the da Vinci field: a round robin where each plays every other once, then the top two play the finals, first to two wins. You keep improving the robot between events.</li></ul>' +
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
       '<li>Every upgrade costs <b>reliability</b>. Spend hours on Test & Tune before an event or watch your robot die on the field.</li><li><b>Driver practice</b> makes cycles faster and penalties rarer.</li>' +
       '<li><b>At kickoff</b> the vendors release a <b>starter bot</b>: a kit that gives every subsystem you have not started a working level 1 in one week. Community teams also build a <b>Robot in 30 Hours</b> and post it; watch their builds or run your own weekend.</li>' +
