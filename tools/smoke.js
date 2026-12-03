@@ -19,7 +19,8 @@ function botWeek() {
   st.vendor.forEach((id) => { if (st.team.money > 2500) C.buyPerk(id); });
   if (!st.fieldKit && st.team.money > 1800) C.buyKit(st.team.money > 4000 ? 'full' : 'half');
   st.alloc = {};
-  (st.offseason || []).forEach((o) => { if (st.team.money > 1500) C.enterOffseason(o.id); });
+  // Premier Events first: they are the bigger prize, and a regular event the same month would clash.
+  (st.offseason || []).slice().sort((a, b) => C.isPremier(b.id) - C.isPremier(a.id)).forEach((o) => { if (st.team.money > (C.isPremier(o.id) ? C.offInfo(o.id).fee + 300 : 1500)) C.enterOffseason(o.id); });
   if (!st.bteam && st.team.money > 3000 && C.startBTeam()) bump('b team');
   if ((st.fll || []).length < 2 && st.team.money > 2500 && C.startFll()) bump('fll team');
   if (C.inPre()) D.SUMMER.forEach((P) => { if (st.team.money > 1200 + P.cost && C.startSummer(P.id)) bump('summer: ' + P.id); });
@@ -54,6 +55,8 @@ function playEvent() {
     G.Event.complete(ev, r.match, res);
   }
   const s = ev.summary;
+  if (ev.premier) bump('premier: ' + ev.name + ': rank ' + s.rank + '/' + s.of + ' ' + s.result);
+  if (s.premier) bump('premier invitation');
   bump(ev.type + ': ' + s.result);
   if (s.advanced) bump(ev.type + ': ADVANCED');
   s.awards.forEach((a) => bump(ev.type + ': ' + a));

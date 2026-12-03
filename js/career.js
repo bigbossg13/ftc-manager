@@ -76,7 +76,7 @@
     st.period = 'pre'; st.month = 0; st.week = 0; st.hoursMod = 0;
     st.stock = Object.assign({}, D.STOCK_MAX);
     st.fieldKit = null;
-    st.offseason = D.OFFSEASON.map((o) => ({ id: o.id, entered: false, done: false, summary: null }));
+    st.offseason = C.offList().map((o) => ({ id: o.id, entered: false, done: false, summary: null }));
     st.offBot = { stage: 0, progress: 0, active: false };
     st.summer = {}; st.summerWork = {}; st.scoutBook = {};
     // A team with no robot of its own practises on an older game.
@@ -900,7 +900,7 @@
     st.event = G.Event.create(cal.type, cal.name, U.shuffle(entries), carried);
     st.event.scouts = C.scouts();
     st.event.calWeek = cal.week;
-    if (cal.type === 'regional') st.event.slots = C.region().worlds;
+    if (cal.type === 'regional') { st.event.slots = C.region().worlds; st.event.premierSlots = C.premierSlots(); }
     inspect(st.event, cal.week);
     alumJudge(st, st.event);
     alumRivals(st.event);
@@ -964,7 +964,7 @@
       out = 'month';
       if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are on the Parts & Shop page: ' + st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
       if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered on the Parts & Shop page until kickoff: ' + U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) + ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
-      const camp = (st.offseason || []).find((o) => o.entered && !o.done && D.OFFSEASON.find((x) => x.id === o.id).month === st.month);
+      const camp = (st.offseason || []).find((o) => o.entered && !o.done && C.offInfo(o.id).month === st.month);
       if (camp && startOffseason(camp) !== false) out = 'event';
       if (st.month >= D.MONTHS.length) {
         st.period = 'season'; st.week = 1; st.kickoff = true;
@@ -1158,7 +1158,14 @@
   };
 
   /* ---------- Offseason events ---------- */
-  C.offInfo = (id) => D.OFFSEASON.find((x) => x.id === id);
+  C.offInfo = (id) => D.OFFSEASON.find((x) => x.id === id) || D.PREMIER.find((x) => x.id === id);
+  /** Premier Event spots a Regional Championship hands out after its Worlds spots. */
+  C.premierSlots = () => Math.max(3, Math.round(C.region().worlds * 1.5));
+  /** Whether this summer the team holds a Premier Event invitation from last season's Regional. */
+  C.premierInvited = () => { const p = G.state.premierInvite; return !!(p && p.season === G.state.season); };
+  /** Offseason events open to the team this summer: the regular ones, plus the Premier Events if invited. */
+  C.offList = () => D.OFFSEASON.concat(C.premierInvited() ? D.PREMIER : []);
+  C.isPremier = (id) => D.PREMIER.some((x) => x.id === id);
   /** '' if the team can sign up for an offseason event, otherwise why not. */
   C.offLocked = function (id) {
     const st = G.state, o = (st.offseason || []).find((x) => x.id === id), info = C.offInfo(id);
@@ -1167,6 +1174,8 @@
     if (o.done) return 'Played';
     if (o.entered) return 'Registered';
     if (!C.inPre() || st.month >= info.month) return 'Registration closed';
+    const taken = st.offseason.find((x) => x.entered && x.id !== id && (C.offInfo(x.id).month === info.month || (C.isPremier(id) && C.isPremier(x.id))));
+    if (taken) return C.isPremier(id) && C.isPremier(taken.id) ? 'One Premier Event only' : 'Clashes with ' + C.offInfo(taken.id).name;
     if (!C.offRobotPerf() && !C.offBot().active) return 'Needs an offseason robot';
     if (st.team.rep < info.minRep) return 'Needs reputation ' + info.minRep;
     if (st.team.money < info.fee) return 'Not enough money';
@@ -1186,6 +1195,16 @@
       o.done = true; o.withdrew = true;
       C.news('The offseason robot was not finished in time, so the team withdrew from the ' + info.name + '. The entry fee is not refunded.');
       return false;
+    }
+    if (C.isPremier(o.id)) {
+      const entries = W.field(info.size - 1, info.level, C.region().name).map((t) => W.entry(t, 20));
+      entries.push({ id: 'P', num: st.team.number, name: st.team.name, isPlayer: true });
+      st.event = G.Event.create('offseason', info.name, U.shuffle(entries));
+      Object.assign(st.event, { scouts: C.scouts(), game: C.offGame(), offId: o.id, premier: true });
+      st.hoursMod = -st.students.length * 6; // the trip takes most of a week
+      C.sanitizeAlloc();
+      C.news('Arrived in ' + info.place + ' for the ' + info.name + ', with last season\'s robot (' + D.game(C.offGame()).name + ') and ' + info.size + ' teams from all over.');
+      return;
     }
     const byRating = st.world.teams.slice().sort((a, b) => b.rating - a.rating);
     const pool = info.tier === 'elite' ? byRating.slice(0, 15) : info.tier === 'local' ? U.shuffle(byRating.slice(20)).slice(0, 15) : U.shuffle(byRating).slice(0, 15);
@@ -1228,14 +1247,14 @@
     }
     if (ev.type === 'offseason') {
       const o = st.offseason.find((x) => x.id === ev.offId);
-      const rep = { 'Winning Alliance': 2, Finalist: 1.5, Semifinalist: 1 }[s.result] || 0;
+      const rep = (ev.premier ? { 'Winning Alliance': 7, Finalist: 5, Semifinalist: 3.5 }[s.result] || 1.5 : { 'Winning Alliance': 2, Finalist: 1.5, Semifinalist: 1 }[s.result] || 0);
       C.rep(rep);
       st.morale = U.clamp(st.morale + 3 + rep * 2, 5, 100);
       st.practice = Math.min(100, st.practice + 8);
       C.ROLES.forEach((r) => { const d = st.students.find((x) => x.id === st.driveTeam[r]); if (d) d.drive = Math.min(100, d.drive + 3); });
       if (s.result === 'Winning Alliance') {
-        st.banners.push({ season: st.season, text: 'Offseason Champion', sub: ev.name });
-        congrats({ kind: 'win', title: 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' + ev.name + '.', 'A new banner hangs on the Season screen and the drive team comes home sharper.'] });
+        st.banners.push({ season: st.season, text: ev.premier ? 'Premier Event Champion' : 'Offseason Champion', sub: ev.name, epic: !!ev.premier });
+        congrats({ kind: 'win', title: ev.premier ? 'Premier Event Champions!' : 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' + ev.name + '.'].concat(ev.premier ? ['Reputation +' + rep + '. Teams from all over will remember that number.'] : [], ['A new banner hangs on the Season screen and the drive team comes home sharper.']) });
       }
       o.done = true; o.summary = s;
       C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + '. The drive team comes home sharper.');
@@ -1333,6 +1352,13 @@
     } else if (ev.coachCompass) {
       C.news('On the bus home someone lets slip that the students had secretly nominated you for the Compass Award at the ' + ev.name + '. It didn\'t win, but they wanted you to know.');
       st.morale = U.clamp(st.morale + 2, 5, 100);
+    }
+    if (s.premier) {
+      st.premierInvite = { season: st.season + 1, from: ev.name };
+      C.rep(1);
+      C.news('Invited to a Premier Event! Pick one from Season → Offseason events next summer.');
+      congrats({ kind: 'premier', title: 'Premier Event invitation', event: ev.name, lines: ['You did not take a Worlds spot, but your result earns an invitation to a Premier Event next summer.', 'Pick one of ' + D.PREMIER.length + ' events on the Season → Offseason events page once the offseason starts. You play it with this season\'s robot.'] });
+      C.mail('FIRST Tech Challenge', 'Premier Event invitation', 'Your result at the ' + ev.name + ' earns an invitation to a Premier Event: a summer capstone event with teams from many regions, played with this season\'s robot. Next summer, sign up for one of them on the Season → Offseason events page before the month it is held. Fees run from ' + U.money(Math.min.apply(null, D.PREMIER.map((x) => x.fee))) + ' to ' + U.money(Math.max.apply(null, D.PREMIER.map((x) => x.fee))) + '.');
     }
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;

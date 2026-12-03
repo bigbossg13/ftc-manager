@@ -80,7 +80,7 @@
   A.offseason = function () {
     const st = G.state, items = [];
     if (!C.inPre() || st.event) return null;
-    const months = D.MONTHS.length - st.month, upcoming = D.OFFSEASON.some((x) => { const o = (st.offseason || []).find((y) => y.id === x.id); return o && !o.done && x.month >= st.month; });
+    const months = D.MONTHS.length - st.month, upcoming = C.offList().some((x) => { const o = (st.offseason || []).find((y) => y.id === x.id); return o && !o.done && x.month >= st.month; });
     const b = C.offBot();
     if (upcoming && !C.offRobotPerf() && !b.active && !C.offBotLocked()) items.push({ kind: 'best', text: 'Start the offseason robot. Summer events need at least one finished stage, and they are the drive team\'s best practice before kickoff.', button: ['Start stage 1', 'offbot', ''] });
     const d = st.robot.subs.drive;

@@ -49,6 +49,18 @@
     return out;
   };
 
+  /** A field of n visiting teams from all over, averaging the given rating (Premier Events). */
+  W.field = function (n, level, home) {
+    const used = {}; used[G.state.team.number] = 1;
+    const others = D.REGIONS.filter((r) => r !== home), out = [];
+    for (let i = 0; i < n; i++) {
+      const t = makeTeam('x' + i, U.clamp(level + U.bell() * 15, 30, 97), used);
+      t.name += ' (' + U.pick(others) + ')';
+      out.push(t);
+    }
+    return out;
+  };
+
   /** How far along rival robots are at a given week of the season (0..1). */
   W.progress = (week) => U.clamp(0.5 + 0.025 * week, 0.5, 1);
 

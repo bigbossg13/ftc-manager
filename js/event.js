@@ -16,7 +16,9 @@
     ev.before = Object.assign({}, ev.stats.P);
     const ids = entries.map((t) => t.id);
     let n = 1;
-    for (let r = 0; r < ROUNDS[type]; r++) {
+    // Premier Events are offseason events with full-size fields, so they play a full schedule.
+    const rounds = type === 'offseason' && entries.length > 16 ? ROUNDS.regional : ROUNDS[type];
+    for (let r = 0; r < rounds; r++) {
       const s = U.shuffle(ids);
       for (let i = 0; i < s.length; i += 4) ev.schedule.push({ kind: 'qual', label: 'Qualification ' + n++, red: [s[i], s[i + 1]], blue: [s[i + 2], s[i + 3]], res: null });
     }
@@ -183,6 +185,9 @@
     const f = ev.series[2], win = f.wa === 2 ? f.a : f.b, lose = f.wa === 2 ? f.b : f.a;
     const adv = judged ? [ev.awards[0].id].concat(ev.alliances[win], ev.alliances[lose], [ev.awards[1].id], order) : [];
     adv.forEach((id) => { if (ev.advancing.length < (ev.slots || SLOTS[ev.type]) && !ev.advancing.includes(id)) ev.advancing.push(id); });
+    // The next teams in line after the Worlds spots are invited to a Premier Event.
+    ev.premierInv = [];
+    if (ev.premierSlots) adv.forEach((id) => { if (ev.premierInv.length < ev.premierSlots && !ev.advancing.includes(id) && !ev.premierInv.includes(id)) ev.premierInv.push(id); });
 
     const ai = ev.alliances.findIndex((a) => a.includes('P'));
     const s = ev.stats.P;
@@ -191,6 +196,7 @@
       result: ai < 0 ? 'Not selected' : ai === win ? 'Winning Alliance' : ai === lose ? 'Finalist' : 'Semifinalist',
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
+      premier: (ev.premierInv || []).includes('P'),
       coachCompass: forCoach && ev.awards.some((a) => a.id === 'P' && a.name === 'Compass Award'),
       compassMentor: !forCoach && nominee ? nominee.name : null,
     };

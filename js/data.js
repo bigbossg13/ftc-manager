@@ -304,6 +304,19 @@
     { id: 'invitational', month: 2, name: 'Midsummer Invitational', tier: 'elite', fee: 250, minRep: 40, desc: 'The region\'s strongest programs, by invitation.' },
     { id: 'classic', month: 3, name: 'Preseason Classic', tier: 'open', fee: 120, minRep: 0, desc: 'An open tournament to close out the summer.' },
   ];
+  /* ---- Premier Events: summer capstone events, by invitation from a Regional
+     Championship. A team that earns one picks a single Premier Event, held the
+     following June or July and played with last season's robot. A team that
+     advances to Worlds cannot also take a Premier Event spot. Fees are the real
+     ones (they include more than entry); level is the average rival rating. ---- */
+  D.PREMIER = [
+    { id: 'p_newengland', month: 1, name: 'New England Premier Event', place: 'West Springfield, Massachusetts', fee: 1500, size: 32, level: 60, desc: 'A big East Coast field in a fairground arena.' },
+    { id: 'p_kentucky', month: 1, name: 'Kentucky Premier Event', place: 'Lexington, Kentucky', fee: 1500, size: 40, level: 62, desc: 'One of the largest Premier Events, with teams from across the Midwest and South.' },
+    { id: 'p_west', month: 1, name: 'West Coast Premier Event', place: 'Anaheim, California', fee: 2000, size: 40, level: 64, desc: 'Deep West Coast field. Expensive, and very good.' },
+    { id: 'p_europe', month: 2, name: 'European Premier Event', place: 'Bucharest, Romania', fee: 2000, size: 40, level: 68, desc: 'Hosted in Romania, against some of the strongest teams in the world.' },
+    { id: 'p_chicago', month: 2, name: 'Chicago Premier Event', place: 'Chicago, Illinois', fee: 800, size: 24, level: 56, desc: 'The smallest and cheapest Premier Event: a tight 24-team field.' },
+    { id: 'p_australia', month: 2, name: 'Australia Premier Event', place: 'Sydney, Australia', fee: 2500, size: 24, level: 54, desc: 'A friendly field, a long way from almost everyone.' },
+  ];
   /* ---- Offseason robot: built in stages over the summer for offseason events.
      A rookie builds one from scratch for a practice game; a returning team
      rebuilds last season's robot. hours are standard hours, cost is cash. ---- */
