@@ -74,16 +74,16 @@
     const st = G.state, pend = C.pending(), here = sectionOf(UI.tab);
     const tabs = SECTIONS.map((x) => [x.id, x.name + (x.id === 'hq' && pend ? ' (' + pend + ')' : '')]);
     if (st.event) tabs.push(['event', 'Event ●']);
-    tabs.push(['help', 'How to play']);
+    tabs.push(['help', '<span class="long">How to play</span><span class="short">Help</span>']);
     const isOn = (id) => (here ? here.id === id : UI.tab === id);
     const subs = here && here.pages.length > 1 ? '<div class="subnav"><div class="subnav-in">' + here.pages.map((pg) => '<button class="' + (UI.tab === pg[0] ? 'on' : '') + '" data-a="tab" data-v="' + pg[0] + '">' + pg[1] +
       (pg[0] === 'inbox' && pend ? ' (' + pend + ')' : '') + '</button>').join('') + '</div></div>' : '';
     const adv = st.event ? btn('Go to event', 'tab', 'event', { cls: 'primary' })
       : st.phase === 'review' ? '' : btn('Advance ' + C.turn() + ' ▶', 'advance', undefined, { cls: 'primary' });
     return '<div class="top"><div class="top-in"><span class="badge">' + st.team.number + '</span><span class="teamname">' + e(st.team.name) + '</span>' +
-      '<div class="kpis"><span class="kpi">' + (st.kickoff ? D.game(st.game).name + ' ' : '') + '<b>' + C.yearLabel(st.year) + '</b> · <b>' + C.dateLabel() + '</b></span>' +
-      '<span class="kpi">Budget <b class="' + (st.team.money < 0 ? 'bad' : '') + '">' + U.money(st.team.money) + '</b></span>' +
-      '<span class="kpi">Reputation <b>' + Math.round(st.team.rep) + '</b></span><span class="kpi">Morale <b>' + Math.round(st.morale) + '</b></span>' + adv + '</div></div>' +
+      '<div class="kpis"><span class="kpi">' + (st.kickoff ? '<span class="gname">' + D.game(st.game).name + ' </span>' : '') + '<b>' + C.yearLabel(st.year) + '</b> · <b>' + C.dateLabel() + '</b></span>' +
+      '<span class="kpirow"><span class="kpi">Budget <b class="' + (st.team.money < 0 ? 'bad' : '') + '">' + U.money(st.team.money) + '</b></span>' +
+      '<span class="kpi"><span class="long">Reputation</span><span class="short">Rep</span> <b>' + Math.round(st.team.rep) + '</b></span><span class="kpi">Morale <b>' + Math.round(st.morale) + '</b></span></span>' + adv + '</div></div>' +
       '<nav>' + tabs.map((t) => '<button class="' + (isOn(t[0]) ? 'on' : t[0] === 'event' || (t[0] === 'hq' && pend) ? 'alert' : '') + '" data-a="' + (SECTIONS.some((x) => x.id === t[0]) ? 'section' : 'tab') + '" data-v="' + t[0] + '">' + t[1] + '</button>').join('') +
       '<button class="tipsw" data-a="tips" title="Show or hide the explanations of how things work">Tips: ' + (UI.tipsOn() ? 'on' : 'off') + '</button></nav>' + subs + '</div>';
   }
@@ -629,7 +629,9 @@
   /* ---------- Help ---------- */
   function help() {
     return '<div class="card help"><h2 style="margin-top:0">How to play</h2><p>You manage a robotics team across many seasons. Each turn is one week.</p>' +
-      '<h2>Finding your way</h2><ul><li>The top bar has five sections, each with its pages in a second row: <b>HQ</b> (overview and inbox), <b>Robot</b> (build, skills, parts and shop, workshop), <b>Team</b> (students and mentors), <b>Program</b> (budget and sponsors, growth, alumni) and <b>Season</b> (calendar and game, rivals, offseason events, history). A section opens on the page you last used in it.</li><li><b>HQ</b> shows decisions to answer right there and lists what else needs attention this turn, with a button to the page that deals with it. The Build page has hours for everything, skills in progress included, so a normal turn is HQ, Build, Advance.</li><li>The <b>Tips</b> switch at the end of the tab bar shows or hides the explanations on every page. Tips are on in your first season.</li></ul>' +
+      '<h2>Finding your way</h2><ul><li>The top bar has five sections, each with its pages in a second row: <b>HQ</b> (overview and inbox), <b>Robot</b> (build, skills, parts and shop, workshop), <b>Team</b> (students and mentors), <b>Program</b> (budget and sponsors, growth, alumni) and <b>Season</b> (calendar and game, rivals, offseason events, history). A section opens on the page you last used in it.</li><li><b>HQ</b> shows decisions to answer right there and lists what else needs attention this turn, with a button to the page that deals with it. The Build page has hours for everything, skills in progress included, so a normal turn is HQ, Build, Advance.</li><li>The <b>Tips</b> switch at the end of the tab bar shows or hides the explanations on every page. Tips are on in your first season.</li>' +
+      '<li class="phone">On a phone the five sections sit in a bar at the bottom of the screen, and the pages of the section you are in sit under the header.</li></ul>' +
+      '<p class="phone">' + btn('Tips: ' + (UI.tipsOn() ? 'on' : 'off'), 'tips', undefined, { cls: 'small' }) + ' <span class="muted">shows or hides the explanations on every page.</span></p>' +
       '<h2>The season</h2><ul><li><b>Offseason (' + D.MONTHS[0] + ' to ' + D.MONTHS[D.MONTHS.length - 1] + '):</b> one turn is a month. Raise money, pitch sponsors, bring on mentors, train students and buy parts at list price. Vendors launch new products in ' + D.MONTHS[D.VENDOR_MONTH] + '.</li><li><b>Kickoff (September):</b> the game is revealed and turns become weekly. Read the scoring: every game rewards different robots.</li>' +
       '<li><b>Build and compete:</b> Qualifiers in weeks ' + D.WEEKS.q1 + ' and ' + D.WEEKS.q2 + ' (or, in a league region, three meets and a League Tournament). Advance from either to your region\'s championship (week ' + D.WEEKS.regional + '), and from there to the World Championship (week ' + D.WEEKS.worlds + '). How many teams go on to Worlds depends on your region. You keep improving the robot between events.</li></ul>' +
       '<h2>Building the robot</h2><ul><li>Each week the team has a pool of <b>hours</b>, shown as one bar. Split them between subsystem projects and other jobs by typing hours in.</li><li>Every project has a <b>standard number of hours</b>. Your efficiency in that discipline (skills, mentors, equipment, morale) decides how much of it one of your hours gets done.</li><li>Pick a <b>design concept</b> per subsystem. Simple concepts are cheap and fast but top out early. Advanced ones cost more money and work.</li>' +
@@ -702,6 +704,7 @@
     const sec = sectionOf(UI.tab);
     if (sec) UI.last[sec.id] = UI.tab;
     document.body.classList.toggle('notips', !UI.tipsOn());
+    document.body.classList.toggle('inmatch', !!UI.live);
     app.innerHTML = top() + '<main>' + screens[UI.tab]() + '</main><footer>FTC Manager v' + G.VERSION + ' · unofficial fan project, not affiliated with <i>FIRST</i></footer>' + modal();
     if (UI.live) V.refresh();
   };
@@ -819,9 +822,11 @@
     if (!fn) return;
     if (['watch', 'quick', 'pick', 'invite', 'leave', 'next'].includes(el.dataset.a)) UI.note = null;
     if (!G.state && document.getElementById('tn')) { UI.name = document.getElementById('tn').value; UI.num = document.getElementById('tnum').value; }
+    const was = UI.tab;
     if (fn(el.dataset.v) === false) return;
     G.save();
     UI.render();
+    if (UI.tab !== was) window.scrollTo(0, 0);
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.id === 'savefile') {
