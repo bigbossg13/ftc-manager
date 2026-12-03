@@ -615,7 +615,8 @@
     const first = ev.type === 'qual' || ev.type === 'league';
     const mult = { qual: 1, league: 1, regional: 1.8, worlds: 3 }[ev.type];
     if (s.result === 'Winning Alliance') st.banners.push({ season: st.season, text: 'Winning Alliance', sub: ev.name });
-    s.awards.forEach((a) => { if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: a, sub: ev.name }); });
+    const worldInspire = ev.type === 'worlds' && s.awards.includes('Inspire Award');
+    s.awards.forEach((a) => { if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' }); });
     let rep = { 'Winning Alliance': 4, Finalist: 3, Semifinalist: 1.5 }[s.result] || 0;
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
@@ -623,6 +624,17 @@
     st.morale = U.clamp(st.morale + (rep ? 4 + rep : -4), 5, 100);
     if (s.seed > 0) st.flags[{ qual: 'playoffsQ', league: 'playoffsQ', regional: 'playoffsR', worlds: 'playoffsW' }[ev.type]] = true;
     if (ev.type === 'worlds' && s.result === 'Winning Alliance') st.flags.wonWorlds = true;
+    if (worldInspire) {
+      // The top honour in the sport: the whole program is transformed.
+      st.flags.inspireWorlds = true;
+      C.rep(25);
+      st.morale = 100;
+      const purse = 15000;
+      C.earn(purse);
+      st.students.forEach((x) => { SKILLS.forEach((k) => { if (typeof x[k] === 'number') x[k] = Math.min(100, x[k] + 8); }); });
+      st.awards.outreach = Math.min(100, st.awards.outreach + 25);
+      C.news('🌟 WORLD INSPIRE AWARD! The judges name ' + st.team.name + ' the best all-round team on the planet. Reputation soars, every student is walking on air, and new backers pledge ' + U.money(purse) + '.');
+    }
     if (s.advanced) {
       const flag = first ? 'qualRegional' : 'qualWorlds';
       if (!st.flags[flag]) {
@@ -686,26 +698,35 @@
     st.review = { goal: goal.text, met, grant: met ? goal.grant : 0, rep: met ? 6 : -3,
       graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name),
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
-      income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds,
-      grade: st.flags.wonWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
+      income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
+      grade: st.flags.wonWorlds && st.flags.inspireWorlds ? 'S+' : st.flags.wonWorlds || st.flags.inspireWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
     st.phase = 'review';
   };
 
   C.nextSeason = function () {
     const st = G.state, r = st.review;
-    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion });
+    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion, inspire: r.inspire });
     if (r.grant) C.earn(r.grant);
     C.rep(r.rep);
     st.ledger = { income: 0, spent: 0 };
     st.students = st.students.filter((s) => s.grade < 12);
     st.students.forEach((s) => { s.grade++; });
-    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0), 2, Math.max(2, 15 - st.students.length));
+    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) + (r.inspire ? 3 : 0), 2, Math.max(2, 15 - st.students.length));
     for (let i = 0; i < recruits && st.students.length < 15; i++) st.students.push(student(U.pick([9, 9, 9, 10]), 10, 32 + Math.floor(st.team.rep / 5)));
     const kept = [];
     st.sponsors.forEach((s) => {
-      if (kept.length < 6 && G.rand() < 0.45 + st.team.rep / 300 + (r.met ? 0.15 : 0)) { kept.push(s); C.earn(s.amount); }
+      if (kept.length < 6 && (r.inspire || G.rand() < 0.45 + st.team.rep / 300 + (r.met ? 0.15 : 0))) { kept.push(s); C.earn(s.amount); }
     });
-    const lost = st.sponsors.length - kept.length;
+    const lost = st.sponsors.length - kept.length, renewed = kept.length;
+    if (r.inspire) {
+      // Companies line up to back a World Inspire team.
+      const pool = D.SPONSORS.filter((n) => !kept.some((k) => k.name === n));
+      for (let i = 0; i < 2 && kept.length < 6 && pool.length; i++) {
+        const name = pool.splice(Math.floor(G.rand() * pool.length), 1)[0], amount = 2500 + Math.round(G.rand() * 10) * 250;
+        kept.push({ name, amount }); C.earn(amount);
+        C.news(name + ' seeks you out after your World Inspire Award and signs on for ' + U.money(amount) + ' a year.');
+      }
+    }
     st.sponsors = kept;
     const mentorBill = st.mentors.reduce((a, m) => a + (m.cost || 0), 0);
     if (mentorBill) C.pay(mentorBill);
@@ -722,6 +743,6 @@
     if (salvaged.length) C.news('Stripped last year\'s robot for parts: ' + salvaged.join(', ') + '.');
     if (mentorBill) C.news('Mentor expenses for the new season: ' + U.money(mentorBill) + '.');
     C.news('Season ' + st.season + ' begins. ' + recruits + ' new students join' + (r.graduating.length ? ', ' + r.graduating.length + ' graduated' : '') +
-      '. ' + kept.length + ' sponsor' + (kept.length === 1 ? '' : 's') + ' renewed' + (lost ? ', ' + lost + ' left' : '') + '.');
+      '. ' + renewed + ' sponsor' + (renewed === 1 ? '' : 's') + ' renewed' + (lost ? ', ' + lost + ' left' : '') + '.');
   };
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);
