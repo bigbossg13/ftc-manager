@@ -413,6 +413,10 @@
      gains), parts, loseMentor. risk: { p, win: { fx, text }, lose: { fx, text } }. ---- */
   const o = (label, fx, risk, after) => ({ label, fx: fx || {}, risk, after });
   D.INBOX = [
+    { id: 'frcshop', when: 'any', from: 'FRC 4513', title: 'Machine shop time', body: 'The FRC team across town, 4513, has a free weekend on their machine shop and offers your team a slot. Their mentors will supervise.',
+      options: [o('Send the build team with a parts list', { hours: -6, money: -60, rel: 3, train: 2 }, null, 'The build team came back with a box of perfectly machined parts and strong opinions about tolerances.'), o('Send a couple of students to learn', { hours: -3, train: 2 }), o('Thanks, but not this time')] },
+    { id: 'frcbuild', when: 'season', need: 'many', from: '{student}', title: 'Two robots at once', body: '{student} has been asked to join an FRC team for build season too. It means fewer hours here for a few weeks.',
+      options: [o('Go for it, and bring back what you learn', { hours: -8, morale: 4, skillUp: 6 }, null, '{student} came back talking about swerve modules and bumper rules, and taught the rest of the team a few tricks.'), o('Ask them to stay focused on FTC', { morale: -4 })] },
     { id: 'decade', when: 'any', need: 'decade', from: 'Team captain', title: 'Ten years of {mentor}',
       body: '{mentor} first walked into a robotics room as a rookie on team 23383 and never really left: this is their tenth year with the program, student years included. The students found out, and they want to make a very big deal of it.',
       options: [o('Let them throw the surprise party', { money: -150, morale: 14, rep: 1 }, null, 'Banner, cake, a slideshow with some truly embarrassing build photos. {mentor} pretended not to cry.'),
@@ -502,6 +506,7 @@
   /* ---- Happenings: things that just happen, with no decision. Picked at random on
      some turns. Same fx keys as the inbox, plus skillUp (one student, one skill). ---- */
   D.HAPPENINGS = [
+    { id: 'frcdonation', when: 'any', title: 'A box from FRC 2147', body: 'An FRC team, 2147, cleared out their storage room and dropped off a box of spare motors, extrusion and hardware they had no use for.', fx: { parts: { motor: 2, structure: 4, hardware: 6 }, morale: 3 } },
     { id: 'pitneighbours', when: 'season', need: 'robot', title: 'Good pit neighbours', body: 'At the last event your pit neighbours, team 23511, saw {student} hunting for a spare servo and handed one over without being asked. Gracious professionalism in action.', fx: { parts: { servo: 1 }, morale: 5 } },
     { id: 'viral', when: 'any', title: 'Video goes viral', body: 'A clip of the robot went viral overnight.', fx: { rep: 2, outreach: 4 } },
     { id: 'donation', when: 'any', title: 'Anonymous donation', body: 'An anonymous donor sent the team a cheque.', fx: { money: 400 } },
