@@ -381,7 +381,7 @@
     const full = st.mentors.length >= C.mentorSlots();
     const pool = st.mentorPool.map((m, i) => {
       const why = full ? 'No free mentor slot' : st.team.rep < m.minRep ? 'Needs reputation ' + m.minRep : st.team.money < m.cost ? 'Not enough money' : '';
-      return '<tr><td><b>' + e(m.name) + '</b><div class="muted">' + D.MENTOR_AREAS[m.area] + (m.bg ? ' · ' + e(m.bg) : '') + '</div></td><td>' + pips(m.skill, 5) + '</td><td class="right">' + btn('Bring on · ' + U.money(m.cost), 'invite', i, { off: !!why, cls: 'small' }) + (why ? '<div class="muted">' + why + '</div>' : '') + '</td></tr>';
+      return '<tr><td><b>' + e(m.name) + '</b><div class="muted">' + D.MENTOR_AREAS[m.area] + (m.bg ? ' · ' + e(m.bg) : '') + '</div></td><td>' + pips(m.skill, 5) + '</td><td class="right">' + btn('Bring on · ' + U.money(m.cost), 'hireMentor', i, { off: !!why, cls: 'small' }) + (why ? '<div class="muted">' + why + '</div>' : '') + '</td></tr>';
     }).join('');
     const studentCards = '<div class="grid"><div class="card c12"><h3>Students (' + st.students.length + ') · drive team rating ' + C.driverSkill() + '</h3><div class="scroll"><table><tr><th>Name</th><th>Year</th><th>Mechanical</th><th>Software</th><th>Driving</th><th>Business</th><th class="right">Drive team</th></tr>' + rows + '</table></div>' +
       (C.coachMentor() ? '<p style="margin:8px 0 0"><b>Drive coach: ' + e(C.coachMentor().name) + ' (mentor, rating ' + C.mentorCoachSkill(C.coachMentor()) + ').</b></p>' : '') +
@@ -812,7 +812,7 @@
     fll() { C.startFll(); },
     closeFll(v) { if (confirm('Fold this FLL team? The families will be disappointed (−1 reputation).')) C.closeFll(+v); },
     upgrade(v) { if (C.startUpgrade(v)) C.setAlloc(v, 10); },
-    invite(v) { C.invite(+v); },
+    hireMentor(v) { C.invite(+v); },
     dismiss(v) { C.dismiss(+v); },
     pitch(v) { C.pitch(+v); },
     buy(v) { C.buy(v); },
