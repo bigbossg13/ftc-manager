@@ -1,7 +1,7 @@
 /* FTC Manager — core: namespace, RNG, helpers, save system */
 (function (root) {
   'use strict';
-  const G = (root.FTC = { VERSION: '0.28.0' });
+  const G = (root.FTC = { VERSION: '0.29.0' });
   const SAVE_KEY = 'ftc-manager-save-v4';
 
   /** Small seeded PRNG (mulberry32). Returns a function producing floats in [0,1). */
@@ -28,6 +28,8 @@
 
   const U = (G.U = {});
   U.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /** 1 → '1st', 2 → '2nd', 11 → '11th'. */
+  U.ordinal = (n) => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   U.rint = (a, b, r) => a + Math.floor((r || G.rand)() * (b - a + 1));
   U.pick = (arr, r) => arr[Math.floor((r || G.rand)() * arr.length)];
   /** Roughly normal value in [-1,1]. */

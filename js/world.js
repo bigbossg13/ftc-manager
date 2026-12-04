@@ -37,12 +37,24 @@
   };
 
   /** Elite field from other regions for the World Championship. */
-  W.elite = function (n, home) {
-    const used = {}; used[G.state.team.number] = 1;
+  W.elite = function (n, home, prefix, used) {
+    used = used || {}; used[G.state.team.number] = 1;
     const others = D.REGIONS.filter((r) => r !== home);
     const out = [];
     for (let i = 0; i < n; i++) {
-      const t = makeTeam('w' + i, U.clamp(80 + U.bell() * 17, 62, 98), used);
+      const t = makeTeam((prefix || 'w') + i, U.clamp(80 + U.bell() * 17, 62, 98), used);
+      t.name += ' (' + U.pick(others) + ')';
+      out.push(t);
+    }
+    return out;
+  };
+
+  /** A field of n visiting teams from all over, averaging the given rating (Premier Events). */
+  W.field = function (n, level, home) {
+    const used = {}; used[G.state.team.number] = 1;
+    const others = D.REGIONS.filter((r) => r !== home), out = [];
+    for (let i = 0; i < n; i++) {
+      const t = makeTeam('x' + i, U.clamp(level + U.bell() * 15, 30, 97), used);
       t.name += ' (' + U.pick(others) + ')';
       out.push(t);
     }

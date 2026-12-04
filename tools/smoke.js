@@ -19,13 +19,16 @@ function botWeek() {
   st.vendor.forEach((id) => { if (st.team.money > 2500) C.buyPerk(id); });
   if (!st.fieldKit && st.team.money > 1800) C.buyKit(st.team.money > 4000 ? 'full' : 'half');
   st.alloc = {};
-  (st.offseason || []).forEach((o) => { if (st.team.money > 1500) C.enterOffseason(o.id); });
+  // Premier Events first: they are the bigger prize, and a regular event the same month would clash.
+  (st.offseason || []).slice().sort((a, b) => C.isPremier(b.id) - C.isPremier(a.id)).forEach((o) => { if (st.team.money > (C.isPremier(o.id) ? C.offInfo(o.id).fee + 300 : 1500)) C.enterOffseason(o.id); });
   if (!st.bteam && st.team.money > 3000 && C.startBTeam()) bump('b team');
   if ((st.fll || []).length < 2 && st.team.money > 2500 && C.startFll()) bump('fll team');
   if (C.inPre()) D.SUMMER.forEach((P) => { if (st.team.money > 1200 + P.cost && C.startSummer(P.id)) bump('summer: ' + P.id); });
   if (C.inPre()) { if (C.startOffBot()) bump('offbot stage'); if (C.offBot().active) C.setAlloc('offbot', 30); C.startUpgrade('drive'); C.setAlloc('drive', 30); }
   G.Advice.get(); // exercise the build lead's advice (offseason rules or in-season simulation)
   if (!st.kickoff) { C.setAlloc('fundraise', 18); D.SKILLS.filter((x) => !C.skillLocked(x.id)).slice(0, 2).forEach((x) => C.setAlloc(C.skillKey(x.id), 25)); C.setAlloc('training', 999); return; }
+  // Odd-numbered careers build in public and lean on the starter bot.
+  if (C.starterSubs && st.team.number % 2 === 1) { if (!st.openAlliance && C.joinOA()) bump('open alliance'); if (C.buyStarter()) bump('starter bot'); }
   // Lowest level first: early levels are the cheapest stats.
   D.SUBS.slice().sort((a, b) => st.robot.subs[a.id].level - st.robot.subs[b.id].level).forEach((s) => C.startUpgrade(s.id));
   const active = D.SUBS.filter((s) => st.robot.subs[s.id].active).map((s) => s.id);
@@ -52,6 +55,8 @@ function playEvent() {
     G.Event.complete(ev, r.match, res);
   }
   const s = ev.summary;
+  if (ev.premier) bump('premier: ' + ev.name + ': rank ' + s.rank + '/' + s.of + ' ' + s.result);
+  if (s.premier) bump('premier invitation');
   bump(ev.type + ': ' + s.result);
   if (s.advanced) bump(ev.type + ': ADVANCED');
   s.awards.forEach((a) => bump(ev.type + ': ' + a));
@@ -59,7 +64,7 @@ function playEvent() {
 }
 
 for (let c = 0; c < careers; c++) {
-  C.newGame({ name: 'Bots', number: 4242, difficulty: process.argv[5] || 'normal', format, region: process.argv[6], seed: 1000 + c * 77 });
+  C.newGame({ name: 'Bots', number: 4242 + (c % 2), difficulty: process.argv[5] || 'normal', format, region: process.argv[6], seed: 1000 + c * 77 });
   for (let s = 0; s < seasons; s++) {
     let guard = 0;
     while (G.state.phase !== 'review' && guard++ < 60) {

@@ -80,7 +80,7 @@
   A.offseason = function () {
     const st = G.state, items = [];
     if (!C.inPre() || st.event) return null;
-    const months = D.MONTHS.length - st.month, upcoming = D.OFFSEASON.some((x) => { const o = (st.offseason || []).find((y) => y.id === x.id); return o && !o.done && x.month >= st.month; });
+    const months = D.MONTHS.length - st.month, upcoming = C.offList().some((x) => { const o = (st.offseason || []).find((y) => y.id === x.id); return o && !o.done && x.month >= st.month; });
     const b = C.offBot();
     if (upcoming && !C.offRobotPerf() && !b.active && !C.offBotLocked()) items.push({ kind: 'best', text: 'Start the offseason robot. Summer events need at least one finished stage, and they are the drive team\'s best practice before kickoff.', button: ['Start stage 1', 'offbot', ''] });
     const d = st.robot.subs.drive;
@@ -149,6 +149,8 @@
 
     const items = [], pts = (x) => (x >= 1.5 ? '+' + Math.round(x) + ' points' : x >= 0.95 ? '+1 point' : x > 0.05 ? '+' + x.toFixed(1) + ' points' : 'little or nothing');
     const free = C.hours() - C.used();
+    // A rookie robot with most subsystems unbuilt: the starter bot is the fastest way to a working robot.
+    if (!C.starterLocked() && C.starterSubs().length >= 3) items.push({ kind: 'idea', text: 'The starter bot would give ' + C.starterSubs().length + ' unbuilt subsystems a working level 1 this week for ' + U.money(D.STARTER.cost) + ' and ' + D.STARTER.hours + ' h. Upgrade from there.', button: ['Build it', 'starter'] });
     // The match plan's scoring focus, if another setting already does better.
     if (base.scorer >= game.high.req) {
       const b = bestScore(game, base, other);
