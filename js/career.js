@@ -411,9 +411,44 @@
   C.hours = function () {
     const st = G.state;
     const H = D.HOURS, n = st.students.length;
-    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase + (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : 0);
+    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase + (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : st.light ? -D.LIGHT_WEEK.hours : 0);
     return Math.max(0, base + (st.hoursMod || 0) - C.fllHours() - C.bteamHours() - C.oaHours());
   };
+  /* ---------- Morale ---------- */
+  /** How much of a normal week's work an hour gets done at this morale. */
+  C.moraleEff = () => 0.7 + 0.3 * G.state.morale / 100;
+  C.moraleCost = (a) => Math.round(a.perStudent * Math.max(4, G.state.students.length) / 5) * 5;
+  /** Why a morale boost can't be bought now, or ''. */
+  C.moraleLocked = function (id) {
+    const st = G.state, a = D.MORALE_ACTS.find((x) => x.id === id), used = (st.moraleUsed || {})[id];
+    if (!a) return 'Unknown';
+    if (used && (a.season ? used.season === st.season : (st.turnNo || 0) - used.turn < a.every)) {
+      if (a.season) return 'Already done this season';
+      const left = a.every - ((st.turnNo || 0) - used.turn);
+      return left === a.every ? 'Done this ' + C.turn() : 'Again in ' + left + ' ' + C.turn() + (left === 1 ? '' : 's');
+    }
+    if (st.morale >= 100) return 'Morale is already full';
+    if (st.team.money < C.moraleCost(a)) return 'Not enough money';
+    return '';
+  };
+  C.boostMorale = function (id) {
+    const st = G.state, a = D.MORALE_ACTS.find((x) => x.id === id);
+    if (C.moraleLocked(id)) return false;
+    const cost = C.moraleCost(a), before = st.morale;
+    C.pay(cost);
+    st.morale = U.clamp(st.morale + a.morale, 5, 100);
+    if (a.rep) C.rep(a.rep);
+    (st.moraleUsed = st.moraleUsed || {})[id] = { turn: st.turnNo || 0, season: st.season };
+    C.news(a.name + ' (' + U.money(cost) + '): morale ' + Math.round(before) + ' → ' + Math.round(st.morale) + (a.rep ? ', reputation +' + a.rep : '') + '.');
+    return true;
+  };
+  /** Overtime, normal or a light week ('over' | 'normal' | 'light'). */
+  C.setPace = function (v) {
+    const st = G.state;
+    st.overtime = v === 'over'; st.light = v === 'light';
+    C.sanitizeAlloc();
+  };
+
   /* ---------- Open Alliance and starter bots ---------- */
   C.oaHours = () => (G.state.openAlliance ? (C.inPre() ? D.OPEN_ALLIANCE.hoursMonth : D.OPEN_ALLIANCE.hoursWeek) : 0);
   C.joinOA = function () {
@@ -782,7 +817,7 @@
     const fac = C.facBonus(id);
     const skill = k ? C.skillAvg(k) : 50;
     const boost = D.SKILL_EFF[id] ? D.SKILL_EFF[id][1] * C.power(D.SKILL_EFF[id][0]) : 0;
-    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) : 0)) * (1 + fac) * (1 + boost) * (0.7 + 0.3 * st.morale / 100);
+    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) : 0)) * (1 + fac) * (1 + boost) * C.moraleEff();
   };
   /** What one hour of each side activity produces. */
   C.RATE = { test: 0.53, practice: 0.59, portfolio: 0.35, outreach: 0.35, maintain: 8 };
@@ -965,8 +1000,10 @@
     const hoursBefore = C.hours();
     st.hoursMod = 0;
     if (st.openAlliance) { C.rep(D.OPEN_ALLIANCE.rep * (C.inPre() ? 2 : 1)); st.awards.outreach = Math.min(100, st.awards.outreach + D.OPEN_ALLIANCE.outreach * (C.inPre() ? 2 : 1)); }
-    st.morale = U.clamp(st.morale + (st.overtime && !C.inPre() ? -5 : st.morale < 75 ? 2 : 0), 5, 100);
+    const light = st.light && !C.inPre() ? D.LIGHT_WEEK.morale : 0;
+    st.morale = U.clamp(st.morale + (st.overtime && !C.inPre() ? -5 : light + (st.morale < 75 ? 2 : 0)), 5, 100);
     st.pitched = false;
+    st.turnNo = (st.turnNo || 0) + 1;
     let out;
     if (C.inPre()) {
       st.month++;
@@ -1539,7 +1576,7 @@
     const salvaged = [];
     Object.keys(st.robot.used || {}).forEach((id) => { const n = Math.floor(st.robot.used[id] * D.SALVAGE); if (n) { st.inventory[id] = (st.inventory[id] || 0) + n; salvaged.push(n + ' ' + D.part(id).name); } });
     st.season++; st.year++; st.phase = 'play'; st.kickoff = false; st.review = null;
-    st.flags = {}; st.alloc = {}; st.overtime = false; st.pitched = false;
+    st.flags = {}; st.alloc = {}; st.overtime = false; st.light = false; st.pitched = false;
     st.awards = { portfolio: 0, outreach: Math.round(st.awards.outreach * 0.3) };
     st.lastRobot = { game: st.game, perf: C.playerPerf() };
     st.practice = Math.round(st.practice * 0.35);

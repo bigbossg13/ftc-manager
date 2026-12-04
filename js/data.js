@@ -253,6 +253,17 @@
     { id: 'training', name: 'Student Training', skill: null, desc: 'Workshops that raise individual students\' skills for the long run.' },
   ];
 
+  /* ---- Morale boosts, bought from the Team page. Cost is per student; every:
+     how many turns (weeks in season, months in the offseason) between uses;
+     season: once per season. ---- */
+  D.MORALE_ACTS = [
+    { id: 'pizza', name: 'Pizza night', perStudent: 7, morale: 4, every: 1, desc: 'Dinner for everyone after a long build session.' },
+    { id: 'outing', name: 'Team outing', perStudent: 25, morale: 10, every: 4, desc: 'Laser tag, bowling or a science museum. Once every 4 turns.' },
+    { id: 'swag', name: 'Team shirts', perStudent: 30, morale: 7, rep: 1, season: true, desc: 'Matching shirts for events and stickers for the pit. Once a season; other teams notice too.' },
+  ];
+  /* A light week trades hours for morale (the opposite of overtime). */
+  D.LIGHT_WEEK = { hours: 15, morale: 5 };
+
   /* ---- Skill tree: team know-how, studied with hours like any other job, in or
      out of season, several at once if you like. Each skill needs the one named
      in req first (at level 1). Skills are kept for good. Most skills can be
