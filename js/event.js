@@ -62,9 +62,41 @@
     return { id, num: t.num, name: t.name, isPlayer: !!t.isPlayer, perf: t.isPlayer ? G.Career.playerPerf() : t.perf, plan: t.isPlayer ? plan : null, noShow };
   }
 
+  /** How far into the season the field has worked out this game's best strategy (0 to 1).
+      Offseason events replay an older game, and by Worlds everyone knows. */
+  E.metaRead = function (ev) {
+    if (!ev || ev.type === 'offseason' || ev.type === 'worlds') return 1;
+    return U.clamp(((G.state && G.state.week) || 0) / 14, 0, 1);
+  };
+  const power = (p) => (p.speed + p.intake + p.scorer) / 3;
+  /** The captain of an alliance is the first team in it. */
+  E.playerCaptain = (m) => m.kind === 'playoff' && (m.red[0] === 'P' || m.blue[0] === 'P');
+  /** Plans for one alliance's robots. AI teams pick up the game's winning strategy as the
+      season goes on: the weaker robot of an alliance switches to it, in playoffs first.
+      In the playoffs a player who captains an alliance gives its partner orders. */
+  function alliancePlans(ev, m, al, game) {
+    const read = E.metaRead(ev), playoff = m.kind === 'playoff', st = G.state;
+    const weak = al.length === 2 && power(al[0].perf) !== power(al[1].perf) ? (power(al[0].perf) < power(al[1].perf) ? al[0] : al[1]) : null;
+    const gap = al.length === 2 ? Math.abs(power(al[0].perf) - power(al[1].perf)) : 0;
+    al.forEach((x) => {
+      if (x.isPlayer) return;
+      const partnerOfPlayer = al.some((y) => y.isPlayer);
+      if (partnerOfPlayer && E.playerCaptain(m) && st.partnerPlan && st.partnerPlan.role && st.partnerPlan.role !== 'auto') {
+        x.plan = Object.assign({}, st.partnerPlan); x.ordered = true; return;
+      }
+      const plan = { role: 'score', focus: 'high', end: 'normal' };
+      if (x === weak && gap >= 8 && game.meta !== 'score' && G.rand() < read * (playoff ? 1 : 0.4)) plan.role = game.meta;
+      if (x.perf.endgame >= 40 && G.rand() < read * 0.5) plan.end = 'early';
+      x.plan = plan;
+    });
+  }
+
   /** Build a live match object for a schedule/playoff entry. */
   E.build = function (ev, m, plan) {
-    return G.Match.create(D.game(ev.game || G.state.game), m.red.map((id) => entry(ev, id, plan, m)), m.blue.map((id) => entry(ev, id, plan, m)), Math.floor(G.rand() * 4294967296));
+    const game = D.game(ev.game || G.state.game);
+    const red = m.red.map((id) => entry(ev, id, plan, m)), blue = m.blue.map((id) => entry(ev, id, plan, m));
+    alliancePlans(ev, m, red, game); alliancePlans(ev, m, blue, game);
+    return G.Match.create(game, red, blue, Math.floor(G.rand() * 4294967296));
   };
 
   /** Record a finished match and move the event forward. */

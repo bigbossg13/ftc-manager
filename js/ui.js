@@ -95,7 +95,7 @@
       '<tr><th>' + g.high.name + '</th><td>' + (g.high.pts ? '<b>' + g.high.pts + '</b> per ' + g.element + ' (<b>' + M.autoPts(g, g.high) + '</b> in auto).' : 'Counts toward the bonus below.') + ' Needs Scoring ' + g.high.req + '+.</td></tr>' +
       (g.set ? '<tr><th>Bonus</th><td>Every ' + g.set.size + ' ' + g.elements + ' your alliance scores: ' + g.set.name + ', <b>+' + g.set.bonus + '</b>.</td></tr>' : '') +
       g.end.map((x, i) => '<tr><th>' + (i ? '' : 'Endgame (last 0:30)') + '</th><td>' + x.name + ': <b>+' + x.pts + '</b>' + (x.req ? ' (Endgame ' + x.req + '+)' : '') + '</td></tr>').join('') +
-      '</table></div><p class="muted" style="margin-top:8px">Scouting notes: ' + g.keys.join('. ') + '.</p>' +
+      '</table></div><p class="muted" style="margin-top:8px">Scouting notes: ' + g.keys.join('. ') + '.</p>' + (g.note ? '<p class="muted">Strategy read: ' + g.note + ' Teams work this out over the season, so getting it right early is an edge.</p>' : '') +
       (g.note ? '<p class="muted">' + g.note + '</p>' : '') + (g.real ? '<p class="muted">A simplified model of the ' + C.yearLabel(g.year) + ' game.</p>' : '');
   }
 
@@ -571,6 +571,7 @@
         '<div class="row spread" style="margin:10px 0"><div class="row"><span class="muted">Speed</span>' + seg('speed', String(V.speed), [['1', '1×'], ['2', '2×'], ['4', '4×'], ['8', '8×']]) + btn('Skip to end', 'skip', undefined, { off: UI.liveDone }) + '</div>' +
         (UI.liveDone ? btn('Continue ▶', 'finishLive', undefined, { cls: 'primary' }) : '') + '</div>' +
         '<div class="row" style="margin-bottom:10px"><span class="muted">Coach calls</span>' + seg('pace', p.plan.pace, [['safe', 'Play it safe'], ['normal', 'Normal'], ['push', 'Push!']]) +
+        seg('liveRole', p.plan.role || 'score', [['score', 'Score'], ['defend', 'Defend'], ['feed', 'Feed']]) +
         '<button id="endnow" data-a="endnow" disabled>Go for endgame now</button></div><ul class="mlog" id="mlog"></ul>';
     }
     if (UI.result) {
@@ -590,12 +591,21 @@
     if (need.need === 'match') {
       const m = need.match, side = m.red.includes('P') ? 0 : 1, p = C.playerPerf();
       const canHigh = p.scorer >= g.high.req;
+      if (!st.plan.role) st.plan.role = 'score';
+      st.partnerPlan = st.partnerPlan || { role: 'auto', focus: 'high', end: 'normal' };
+      const captain = E.playerCaptain(m), partnerId = (side ? m.blue : m.red).find((id) => id !== 'P');
+      const read = E.metaRead(ev), readWord = read >= 0.85 ? 'Every team has worked it out by now.' : read >= 0.4 ? 'Some teams are catching on.' : 'Few teams have worked it out yet.';
+      const roleRow = '<tr><td>Role</td><td>' + planSeg('role', [['score', 'Score'], ['defend', 'Play defense'], ['feed', 'Feed partner']]) +
+        '<div class="muted">' + { score: 'Cycle and score like normal.', defend: 'In teleop, sit where their best scorer is headed and get in its way. Costs your own points and draws contact fouls.', feed: 'In teleop, collect and hand pieces to your partner, who then skips its own trips to collect.' }[st.plan.role] + '</div>' +
+        '<div class="muted"><b>Scouts\' read on ' + g.name + ':</b> ' + e(g.note || '') + ' ' + readWord + '</div></td></tr>';
+      const partnerRow = captain ? '<tr><td>Partner orders</td><td>' + seg('partner', st.partnerPlan.role, [['auto', 'Their call'], ['score', 'Score'], ['defend', 'Defend'], ['feed', 'Feed you']]) +
+        '<div class="muted">You captain this alliance, so ' + E.team(ev, partnerId).num + ' takes your call.</div></td></tr>' : '';
       return note + '<h2>' + m.label + '</h2><p class="muted">You are on the <b class="' + (side ? 'bluec' : 'redc') + '">' + (side ? 'blue' : 'red') + '</b> alliance. Set the match plan, then watch or simulate.</p>' +
         '<div class="vs">' + allianceCard(ev, m.red, 0) + allianceCard(ev, m.blue, 1) + '</div>' +
         '<h3 style="margin-top:14px">Match plan</h3><table>' +
         '<tr><td>Autonomous</td><td>' + planSeg('auto', [['safe', 'Safe'], ['std', 'Standard'], ['bold', 'Ambitious']]) + '<div class="muted">Ambitious routines score more but fail more often.</div></td></tr>' +
         '<tr><td>Scoring focus</td><td>' + planSeg('focus', [['high', g.high.name], ['mix', 'Mixed'], ['low', g.low.name]]) + '<div class="muted">' + (canHigh ? 'Your robot can reach the ' + g.high.name + '.' : '<span class="warn">Scoring ' + p.scorer + ' is below the ' + g.high.req + ' needed for the ' + g.high.name + '. You will score low.</span>') + '</div></td></tr>' +
-        '<tr><td>Endgame</td><td>' + planSeg('end', [['early', 'Leave early'], ['normal', 'Normal'], ['late', 'Last second'], ['park', 'Just park']]) + '<div class="muted">Leaving late squeezes in more cycles but risks running out of time.</div></td></tr></table>' +
+        '<tr><td>Endgame</td><td>' + planSeg('end', [['early', 'Leave early'], ['normal', 'Normal'], ['late', 'Last second'], ['park', 'Just park']]) + '<div class="muted">Leaving late squeezes in more cycles but risks running out of time.</div></td></tr>' + roleRow + partnerRow + '</table>' +
         '<div class="row" style="margin-top:14px">' + btn('Watch match', 'watch', undefined, { cls: 'primary big' }) + btn('Quick sim', 'quick', undefined, { cls: 'big' }) +
         (m.kind === 'qual' ? btn(ev.type === 'meet' ? 'Sim the rest of the meet' : 'Sim to alliance selection', 'simQuals', undefined, { cls: 'big', title: 'Simulate every remaining qualification match with this match plan' }) : '') + '</div>';
     }
@@ -858,6 +868,8 @@
     speed(v) { V.speed = +v; },
     skip() { V.skip(); },
     pace(v) { const p = V.player(); if (p) p.plan.pace = v; },
+    liveRole(v) { const p = V.player(); if (!p) return; p.plan.role = v; if (v !== 'defend' && p.state === 'defend') p.state = 'idle'; },
+    partner(v) { G.state.partnerPlan = Object.assign({ role: 'auto', focus: 'high', end: 'normal' }, G.state.partnerPlan, { role: v }); },
     endnow() { const p = V.player(); if (p) p.endNow = true; },
     finishLive() { V.stop(); finishMatch(UI.live.match, UI.live.m); },
     next() { UI.result = null; },

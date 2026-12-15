@@ -101,6 +101,13 @@
 
     if (!m) return;
     const R = px(0.038);
+    // A defender on its man: a dashed line between them while it is in the way.
+    m.robots.forEach((r) => {
+      const t = r.blocking && m.robots.find((x) => x.id === r.blocking);
+      if (!t) return;
+      c.save(); c.setLineDash([px(0.01), px(0.008)]); c.strokeStyle = 'rgba(255,210,74,.8)'; c.lineWidth = 2 * dpr;
+      c.beginPath(); c.moveTo(px(r.px + (r.x - r.px) * a), px(r.py + (r.y - r.py) * a)); c.lineTo(px(t.px + (t.x - t.px) * a), px(t.py + (t.y - t.py) * a)); c.stroke(); c.restore();
+    });
     m.robots.forEach((r) => {
       const x = px(r.px + (r.x - r.px) * a), y = px(r.py + (r.y - r.py) * a);
       const down = r.dead || r.disabled > 0;
@@ -111,6 +118,7 @@
       if (r.carrying && !down) { c.fillStyle = g.color; c.strokeStyle = '#111'; c.lineWidth = dpr; c.beginPath(); c.arc(x + R * 0.75, y - R * 0.75, R * 0.36, 0, 7); c.fill(); c.stroke(); }
       c.fillStyle = '#fff'; c.font = '700 ' + px(0.024) + 'px system-ui';
       c.fillText(down ? (r.dead ? 'X' : '!') : String(r.num), x, y);
+      if (!down && (r.state === 'defend' || r.state === 'toPartner' || r.state === 'handing')) { c.font = '700 ' + px(0.02) + 'px system-ui'; c.fillStyle = '#ffd24a'; c.fillText(r.state === 'defend' ? 'D' : 'F', x + R * 0.95, y + R * 0.95); }
     });
 
     if (m.t <= D.MATCH.auto && !m.done) { c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 ' + px(0.026) + 'px system-ui'; c.fillText('AUTONOMOUS', S / 2, px(0.035)); }

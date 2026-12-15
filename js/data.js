@@ -209,6 +209,24 @@
   ];
   D.GAMES = D.REAL.concat(D.SIM);
   D.game = (id) => D.GAMES.find((g) => g.id === id);
+  /* ---- Match strategy per game. defense: how much a defender slows the robot it
+     shadows (1 = normal); feed: how quickly a feeder hands pieces to its partner.
+     meta: the strategy that wins this game once teams work it out. note: the hint
+     a sharp scout picks up at kickoff. ---- */
+  D.STRATEGY = {
+    powerplay: { defense: 1.45, feed: 0.7, meta: 'defend', note: 'Junctions sit in open field, so a good defender can keep a scorer off its poles.' },
+    centerstage: { defense: 0.6, feed: 0.8, meta: 'score', note: 'Trusses and the stage door protect the backdrop: defense does little, cycles win.' },
+    intothedeep: { defense: 0.6, feed: 0.8, meta: 'score', note: 'The submersible and baskets are hard to defend: pure scoring wins.' },
+    decode: { defense: 0.9, feed: 1.4, meta: 'feed', note: 'Artifacts are everywhere and launching is quick: a partner that feeds a strong shooter is worth more than a second shooter.' },
+    biobuzz: { defense: 1.45, feed: 0.9, meta: 'defend', note: 'Flowers are contested late in the match: blocking a scorer pays off.' },
+    summit: { defense: 1.0, feed: 0.8, meta: 'score', note: 'Long climbs and stacking: keep both robots scoring.' },
+    tidal: { defense: 0.8, feed: 1.4, meta: 'feed', note: 'Orbs everywhere and long crossings: feeding a fast launcher pays.' },
+    orbit: { defense: 1.4, feed: 0.8, meta: 'defend', note: 'Posts are slow and precise: a defender in the way costs a lot of time.' },
+    harvest: { defense: 0.7, feed: 0.9, meta: 'score', note: 'Short cycles everywhere: two scorers beat any trick.' },
+    circuit: { defense: 1.0, feed: 1.2, meta: 'score', note: 'Cells are far from the grid. Feeding helps a slow partner, but two good scorers win.' },
+  };
+  D.GAMES.forEach((g) => Object.assign(g, D.STRATEGY[g.id] || { defense: 1, feed: 1, meta: 'score' }));
+  D.ROLE_NAMES = { score: 'Score', defend: 'Play defense', feed: 'Feed partner' };
 
   /* ---- Robot subsystems and the design concepts available for each ---- */
   const c = (id, name, desc, base, per, max, cost, work, rel) => ({ id, name, desc, base, per, max, cost, work, rel });

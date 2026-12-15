@@ -30,7 +30,7 @@
       score: [{ auto: 0, tele: 0, end: 0, pen: 0 }, { auto: 0, tele: 0, end: 0, pen: 0 }] };
     [red, blue].forEach((al, side) => al.forEach((e, idx) => {
       const p = pos(side, game.layout.start[idx], game.layout);
-      const plan = Object.assign({ auto: 'std', focus: 'high', end: 'normal', pace: 'normal' }, e.plan || {});
+      const plan = Object.assign({ auto: 'std', focus: 'high', end: 'normal', pace: 'normal', role: 'score' }, e.plan || {});
       const k = plan.auto === 'bold' ? 1.6 : plan.auto === 'safe' ? 0.5 : 1;
       const r = { side, idx, id: e.id, num: e.num, name: e.name, isPlayer: !!e.isPlayer, perf: e.perf, plan,
         x: p[0], y: p[1], px: p[0], py: p[1], tx: p[0], ty: p[1], state: 'idle', timer: 0, goal: null,
@@ -53,11 +53,32 @@
     r.tx = p[0]; r.ty = U.clamp(p[1] + off, 0.04, 0.96); r.state = state;
   }
 
+  /** The opponent a defender shadows: the one it was told to, or the best scorer still moving. */
+  function defTarget(m, r) {
+    const opp = m.robots.filter((x) => x.side !== r.side && !x.dead && x.state !== 'done');
+    // Stick with one target once picked, so the defender isn't zig-zagging between two robots.
+    const t = opp.find((x) => x.id === r.plan.target) || opp.find((x) => x.id === r.defId) || opp.sort((a, b) => (b.perf.scorer + b.perf.speed + b.perf.intake) - (a.perf.scorer + a.perf.speed + a.perf.intake))[0] || null;
+    r.defId = t ? t.id : null;
+    return t;
+  }
+  /** The alliance partner a feeder hands game pieces to. */
+  const feedPartner = (m, r) => m.robots.find((x) => x.side === r.side && x !== r && !x.dead && x.state !== 'done' && x.plan.role !== 'feed' && x.state !== 'toEnd' && x.state !== 'ending') || null;
+
   function decide(m, g, r, auto) {
     const rng = m.rng;
     if (!auto && !r.endDone && m.t >= T.endgame && (r.endNow || m.t >= r.endAt)) {
       r.tryTier = bestTier(g, r);
       return go(r, pos(r.side, g.layout.end, g.layout), 'toEnd');
+    }
+    // Defense: in teleop, shadow an opponent and get in its way instead of scoring.
+    if (!auto && r.plan.role === 'defend' && defTarget(m, r)) {
+      if (!r.defLogged) { r.defLogged = true; const t = defTarget(m, r); log(m, r.side, r.num + ' plays defense on ' + t.num); }
+      r.state = 'defend'; return;
+    }
+    // Feeding: carry pieces to the partner, who then skips its own trip to collect.
+    if (!auto && r.carrying && r.plan.role === 'feed') {
+      const p = feedPartner(m, r);
+      if (p && !p.carrying) { r.state = 'toPartner'; r.tx = p.x; r.ty = p.y; return; }
     }
     if (r.carrying) {
       const canHigh = r.perf.scorer >= g.high.req;
@@ -76,7 +97,11 @@
   function resolve(m, g, r, auto) {
     const rng = m.rng, pf = r.perf;
     if (r.state === 'collecting') {
-      if (rng() < 0.72 + 0.27 * pf.intake / 100) { r.carrying = true; r.state = 'idle'; }
+      if (rng() < 0.72 + 0.27 * pf.intake / 100) {
+        // A feeder in a game made for it gathers a second piece before the handoff.
+        if (!auto && r.plan.role === 'feed' && (g.feed || 1) >= 1.2 && !r.load) { r.load = 1; r.timer = (3.6 - 2.8 * pf.intake / 100) * g.collectTime * 0.6; return; }
+        r.carrying = true; r.state = 'idle';
+      }
       else r.timer = 0.8; // fumbled, grab again
     } else if (r.state === 'scoring') {
       const high = r.goal === 'high', goal = g[r.goal];
@@ -85,7 +110,11 @@
         : 0.82 + pf.scorer / 600 + (pf.driver - 50) / 500;
       if (auto) p *= 0.5 + 0.5 * pf.auto / 100;
       if (r.plan.pace === 'push') p -= 0.05;
+      // A defender in the way knocks shots and placements off line.
+      if (r.blocked) p *= 1 - 0.5 * r.blocked;
       r.carrying = false; r.state = 'idle';
+      // Pieces handed over by a feeder are lined up: score the next one straight away.
+      if (r.extra > 0) { r.extra--; r.carrying = true; }
       if (rng() < U.clamp(p, 0.25, 0.985)) {
         add(m, r, auto ? 'auto' : 'tele', auto ? M.autoPts(g, goal) : goal.pts);
         r.scored++;
@@ -110,6 +139,7 @@
   function stepRobot(m, g, r, auto) {
     const rng = m.rng, pf = r.perf;
     r.px = r.x; r.py = r.y;
+    const slow = r.blocked || 0; // how hard a defender is on this robot right now (0..~0.8)
     if (r.dead) return;
     if (r.disabled > 0) {
       r.disabled -= DT;
@@ -125,7 +155,9 @@
       return;
     }
     // Fouls: drivers who push or lack practice commit more, and a worn robot sheds parts on the field.
-    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100) * risk) {
+    // Defending means contact: pinning and protected-zone fouls come with it.
+    const contact = r.state === 'defend' && r.blocking ? 0.45 * (1.3 - pf.driver / 100) : 0;
+    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100 + contact) * risk) {
       const major = rng() < (pace === 'push' ? 0.25 : 0.1), pts = major ? T.major : T.penalty;
       m.score[1 - r.side].pen += pts;
       log(m, r.side, (major ? 'Major penalty on ' : 'Penalty on ') + r.num + (major ? U.pick([' for contact in the protected zone', ' for pinning', ' for a game element outside the field'], rng) : '') + ' (+' + pts + ' to ' + (r.side ? 'Red' : 'Blue') + ')');
@@ -133,9 +165,37 @@
     if (r.state === 'done' || (auto && (r.autoBroken || r.state === 'wait'))) return;
 
     const af = auto ? 0.35 + 0.65 * pf.auto / 100 : 1;
-    const v = (0.1 + 0.26 * pf.speed / 100) * (auto ? af : 0.8 + 0.4 * pf.driver / 100) * speedUp;
+    const v = (0.1 + 0.26 * pf.speed / 100) * (auto ? af : 0.8 + 0.4 * pf.driver / 100) * speedUp * (1 - 0.5 * slow);
     const tf = (auto ? 1 / af : 1) / speedUp;
     if (r.state === 'idle') { decide(m, g, r, auto); if (r.state === 'wait') return; }
+
+    if (r.state === 'defend') {
+      // Time to head for the endgame, or the plan changed: go back to normal play.
+      if (r.plan.role !== 'defend' || (!r.endDone && m.t >= T.endgame && (r.endNow || m.t >= r.endAt))) { r.state = 'idle'; r.blocking = null; return; }
+      const t = defTarget(m, r);
+      if (!t) { r.state = 'idle'; return; }
+      // Zone defense: wait where the target is headed (its goal or pickup), so every trip runs into you.
+      const gx = t.state === 'toGoal' || t.state === 'scoring' || t.state === 'toCollect' || t.state === 'collecting' ? t.tx : t.x;
+      const gy = t.state === 'toGoal' || t.state === 'scoring' || t.state === 'toCollect' || t.state === 'collecting' ? t.ty : t.y;
+      const d = dist(r, gx, gy), stepLen = v * DT;
+      r.blocking = dist(r, t.x, t.y) < 0.16 ? t.id : null;
+      if (d > 0.05) { const k = Math.min(1, stepLen / d); r.x += (gx - r.x) * k; r.y += (gy - r.y) * k; }
+      return;
+    }
+    if (r.state === 'toPartner') {
+      const p = feedPartner(m, r);
+      if (!p || p.carrying) { decideScore(m, g, r); return; }
+      r.tx = p.x; r.ty = p.y;
+      const d = dist(r, p.x, p.y), stepLen = v * DT;
+      if (d <= Math.max(stepLen, 0.07)) {
+        r.carrying = false; r.state = 'handing'; r.timer = 0.8 / (g.feed || 1);
+        p.carrying = true; p.extra = (p.extra || 0) + (r.load || 0); r.load = 0;
+        if (p.state === 'toCollect' || p.state === 'collecting') p.state = 'idle';
+        r.fed = (r.fed || 0) + 1;
+        if (r.fed === 1 || r.fed % 4 === 0) log(m, r.side, r.num + ' feeds ' + p.num + ' (' + r.fed + ' so far)');
+      } else { r.x += (p.x - r.x) / d * stepLen; r.y += (p.y - r.y) / d * stepLen; }
+      return;
+    }
 
     if (r.state === 'toCollect' || r.state === 'toGoal' || r.state === 'toEnd') {
       const d = dist(r, r.tx, r.ty), stepLen = v * DT;
@@ -147,10 +207,31 @@
         else if (r.state === 'toGoal') { r.state = 'scoring'; r.timer = (r.goal === 'high' ? 4.2 - 3 * pf.scorer / 100 : 2.2 - 1.2 * pf.scorer / 100) * g.scoreTime * jitter * tf; }
         else { r.state = 'ending'; r.timer = r.tryTier > 0 ? r.endTime * jitter / speedUp : 1; }
       } else { r.x += (r.tx - r.x) / d * stepLen; r.y += (r.ty - r.y) / d * stepLen; }
-    } else {
+    } else if (r.state === 'handing') {
       r.timer -= DT;
+      if (r.timer <= 0) r.state = 'idle';
+    } else {
+      r.timer -= DT * (1 - 0.7 * slow);
       if (r.timer <= 0) resolve(m, g, r, auto);
     }
+  }
+  /** A feeder whose partner is already loaded scores the piece itself. */
+  function decideScore(m, g, r) {
+    const canHigh = r.perf.scorer >= g.high.req;
+    r.goal = canHigh && r.plan.focus === 'high' ? 'high' : 'low';
+    go(r, pos(r.side, g.layout[r.goal], g.layout), 'toGoal');
+  }
+  /** How hard each robot is being defended this tick: a defender close by slows it down,
+      more if the defender is quick and well driven, less if its own drivers are good. */
+  function applyDefense(m, g) {
+    m.robots.forEach((x) => { x.blocked = 0; });
+    m.robots.forEach((d) => {
+      if (d.state !== 'defend' || !d.blocking || d.dead || d.disabled > 0) return;
+      const t = m.robots.find((x) => x.id === d.blocking);
+      if (!t || t.dead) return;
+      const k = g.defense || 1, s = k * k * (0.5 + 0.4 * (d.perf.speed + d.perf.driver) / 200) * (1 - 0.3 * t.perf.driver / 100);
+      t.blocked = Math.min(0.95, t.blocked + s);
+    });
   }
 
   M.step = function (m) {
@@ -174,6 +255,7 @@
       log(m, -1, 'Autonomous ends: Red ' + m.score[0].auto + ' - ' + m.score[1].auto + ' Blue');
     }
     if (m.t === T.endgame) log(m, -1, 'Endgame! 30 seconds left');
+    if (!auto) applyDefense(m, g);
     m.robots.forEach((r) => stepRobot(m, g, r, auto));
     if (m.t >= T.total) {
       m.robots.forEach((r) => {
