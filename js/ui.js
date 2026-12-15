@@ -24,7 +24,24 @@
     return v ? v === 'on' : !G.state || G.state.season <= 1;
   };
   const relCls = (v) => (v >= 75 ? 'g' : v >= 50 ? 'w' : 'r');
-  const tname = (t) => '<b class="num">' + t.num + '</b> ' + e(t.name);
+  const GRADE = (r) => (r >= 78 ? 'A+' : r >= 66 ? 'A' : r >= 54 ? 'B' : r >= 42 ? 'C' : r >= 30 ? 'D' : 'E');
+  /** Hover card text for a team: its record and scouting at the current event, or its standing in the region. */
+  function teamTip(t) {
+    const st = G.state, ev = st && st.event, lines = [t.num + ' ' + t.name];
+    if (t.isPlayer) return lines.concat(['Your team']).join('\n');
+    if (ev && E.team(ev, t.id)) {
+      const s = E.stats(ev, t.id), sc = E.scout(ev, t.id), rank = (ev.teams.some((x) => x.id === t.id) ? E.rankings(ev).indexOf(t.id) + 1 : 0);
+      if (s.n) lines.push((rank ? 'Rank ' + rank + ' · ' : '') + s.w + '-' + s.l + '-' + s.t + ' · avg ' + E.avg(ev, t.id).toFixed(1) + ' pts');
+      lines.push(sc ? 'Scouted: auto ' + sc.auto + ' · teleop ' + sc.tele + ' · endgame ' + sc.end + ' · reliability ' + sc.rel : 'Not scouted yet');
+      const al = (ev.alliances || []).findIndex((a) => a.includes(t.id));
+      if (al >= 0) lines.push('Alliance ' + (al + 1) + (E.place(ev, al) ? ' · ' + E.place(ev, al) : ''));
+    }
+    const w = st && st.world && st.world.teams.find((x) => x.id === t.id);
+    if (w) lines.push('Program strength ' + GRADE(w.rating) + (w.qr ? ' · qualified for the regional' : ''));
+    if (st && st.scoutBook && st.scoutBook[t.id]) lines.push('Your scouts have watched ' + st.scoutBook[t.id] + ' of its matches this season');
+    return lines.join('\n');
+  }
+  const tname = (t) => '<span class="tt" data-tip="' + e(teamTip(t)) + '"><b class="num">' + t.num + '</b> ' + e(t.name) + '</span>';
 
   const gameOpt = (g) => '<option value="' + g.id + '"' + (UI.game === g.id ? ' selected' : '') + '>' + g.name + (g.year ? ' (' + C.yearLabel(g.year) + ')' : '') + '</option>';
 
@@ -119,7 +136,7 @@
       D.SUMMER.forEach((P) => { const x = (st.summer || {})[P.id]; if (x && x.active && !x.done && !st.alloc['sp_' + P.id]) stalled.push(P.name); });
     }
     if (stalled.length) items.push([stalled.join(', ') + (stalled.length === 1 ? ' is' : ' are') + ' in progress with no hours this ' + C.turn() + '.', go('Plan', 'build')]);
-    else if (free > 0) items.push([free + ' team hours are unassigned.', go('Plan', 'build')]);
+    else if (free > 0) items.push([free + ' team hours are unassigned.', '<span class="row">' + btn('Fill them', 'fillIdle', undefined, { cls: 'small' }) + go('Plan', 'build') + '</span>']);
     const missing = C.ROLES.filter((r) => !st.driveTeam[r]);
     if (missing.length) items.push(['The drive team has no ' + missing.map((r) => C.ROLE_NAMES[r].toLowerCase()).join(' or ') + '.', go('Students', 'team')]);
     if (st.kickoff && next) {
@@ -281,6 +298,7 @@
       studying.map((k) => { const key = C.skillKey(k.id), need = C.skillHours(k.id), prog = C.tree().progress[k.id] || 0;
         return '<tr class="sub"><td><span class="muted">↳</span> ' + k.name + (k.max > 1 ? ' <span class="muted">level ' + (C.lvl(k.id) + 1) + '</span>' : '') + '</td><td class="muted">' + Math.floor(prog) + ' / ' + need + ' h' + bar(prog / need * 100) + '</td><td class="right">' + stepper(key) + '</td></tr>'; }).join('');
     return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>This ' + C.turn() + '\'s plan</h2><span class="muted">Team hours assigned: </span><b>' + C.used() + ' / ' + C.hours() + ' h</b>' + (C.oaHours() ? ' <span class="muted">(after ' + C.oaHours() + ' h of Open Alliance posts)</span>' : '') + '</div>' +
+      (C.hours() - C.used() > 0 ? btn('Fill ' + (C.hours() - C.used()) + ' idle h', 'fillIdle', undefined, { cls: 'small primary', title: 'First whatever lets projects in progress finish, then maintenance, testing, practice and the portfolio as needed, then fundraising and student training' }) : '') +
       (C.inPre() ? '<span class="tag">Offseason month: ' + D.HOURS.perStudentMonth + ' h per student + ' + D.HOURS.monthBase + '</span>' : '<div class="row"><span class="muted" title="Overtime: +18 h, −5 morale a week. Light week: −' + D.LIGHT_WEEK.hours + ' h, +' + D.LIGHT_WEEK.morale + ' morale a week.">Pace</span>' + seg('workPace', st.overtime ? 'over' : st.light ? 'light' : 'normal', [['light', 'Light week'], ['normal', 'Normal'], ['over', 'Overtime']]) + '<span class="muted">' + (st.overtime ? '+18 h, −5 morale' : st.light ? '−' + D.LIGHT_WEEK.hours + ' h, +' + D.LIGHT_WEEK.morale + ' morale' : '') + '</span></div>') + '</div>' + hoursBar(true) +
       '<p class="muted" style="margin-top:10px"><span class="tip">Type hours into any job, or use − and + for steps of 5. Projects and skills keep their hours until they finish; other jobs reset each turn. Efficiency is how much standard work one of your hours gets done. </span>Efficiency: ' + effRow + '</p></div>' +
       adviceCard() + starterCard() + offBotCard() + summerCard() + pbotCard() +
@@ -502,9 +520,13 @@
     return '<div class="card msg ' + (m.done ? '' : 'hl') + '"><div class="row spread"><b>' + e(C.msgText(m, 'title')) + '</b><span class="muted">S' + m.season + ' ' + m.date + '</span></div><div class="muted">From: ' + e(C.msgText(m, 'from')) + '</div><p style="margin:8px 0 0">' + e(C.msgText(m, 'body')) + '</p>' + foot + '</div>';
   }
   function inbox() {
-    const st = G.state, card = msgCard;
-    const open = st.inbox.filter((m) => !m.done), now = st.inbox.filter((m) => m.done && m.season === st.season), old = st.inbox.filter((m) => m.done && m.season !== st.season);
-    return '<div style="max-width:760px">' + tip('Decisions marked in orange need an answer before the calendar can move on.') +
+    const st = G.state, card = msgCard, f = UI.inboxFilter || 'all';
+    const keep = (m) => f === 'all' || (f === 'decisions' ? !m.info : m.info);
+    const open = st.inbox.filter((m) => !m.done), now = st.inbox.filter((m) => m.done && m.season === st.season && keep(m)), old = st.inbox.filter((m) => m.done && m.season !== st.season && keep(m));
+    const count = (fn) => st.inbox.filter(fn).length;
+    return '<div style="max-width:760px"><div class="row" style="margin-bottom:10px"><span class="muted">Show</span>' +
+      seg('inboxFilter', f, [['all', 'Everything (' + st.inbox.length + ')'], ['decisions', 'Decisions (' + count((m) => !m.info) + ')'], ['notices', 'Notices (' + count((m) => m.info) + ')']]) + '</div>' +
+      tip('Decisions marked in orange need an answer before the calendar can move on.') +
       (open.length ? '<h3>Needs an answer</h3>' + open.map(card).join('') : '') +
       (now.length ? '<h3 style="margin-top:16px">This season</h3>' + now.map(card).join('') : '') +
       (open.length || now.length ? '' : '<div class="card">Nothing this season yet.</div>') +
@@ -686,7 +708,7 @@
     const ranks = order.map((id, i) => { const t = E.team(ev, id), s = ev.stats[id]; return '<tr class="' + (t.isPlayer ? 'me' : '') + '"><td class="num">' + (i + 1) + '</td><td>' + tname(t) + '</td><td class="num">' + s.w + '-' + s.l + '-' + s.t + '</td><td class="num">' + s.rp + '</td><td class="num">' + (s.n ? E.avg(ev, id).toFixed(0) : '-') + '</td></tr>'; }).join('');
     let bracket = '';
     if (ev.alliances) {
-      bracket = '<div class="card" style="margin-bottom:14px"><h3>Playoffs</h3>' + ev.alliances.map((a, i) => '<div class="' + (a.includes('P') ? 'good' : '') + '"><span class="muted">A' + (i + 1) + '</span> ' + nums(ev, a) + (E.place(ev, i) ? ' <span class="muted">· ' + E.place(ev, i) + '</span>' : ev.bracket && ev.bracket.losses[i] ? ' <span class="muted">· lower bracket</span>' : '') + '</div>').join('') +
+      bracket = '<div class="card" style="margin-bottom:14px"><h3>Playoffs</h3>' + ev.alliances.map((a, i) => '<div class="tt ' + (a.includes('P') ? 'good' : '') + '" data-tip="' + e('Alliance ' + (i + 1) + '\n' + a.map((id) => { const t = E.team(ev, id); return t.num + ' ' + t.name + (t.isPlayer ? ' (you)' : ' · avg ' + E.avg(ev, id).toFixed(1)); }).join('\n')) + '"><span class="muted">A' + (i + 1) + '</span> ' + nums(ev, a) + (E.place(ev, i) ? ' <span class="muted">· ' + E.place(ev, i) + '</span>' : ev.bracket && ev.bracket.losses[i] ? ' <span class="muted">· lower bracket</span>' : '') + '</div>').join('') +
         '<table style="margin-top:8px">' + ev.bracket.played.map((p) => '<tr class="' + (ev.alliances[p.red].includes('P') || ev.alliances[p.blue].includes('P') ? 'me' : '') + '"><td>' + p.label.replace(' bracket · Match ', ' M') + '</td><td class="num right"><span class="' + (p.r > p.b ? 'good' : '') + '">A' + (p.red + 1) + ' ' + p.r + '</span> - <span class="' + (p.b > p.r ? 'good' : '') + '">' + p.b + ' A' + (p.blue + 1) + '</span></td></tr>').join('') + '</table>' +
         tip('Double elimination: an alliance is out after its second loss. The finals go on until one finalist has lost twice, so the upper-bracket winner can afford one loss there.') +
         (E.others(ev).length ? daVinci(ev) : '') + '</div>';
@@ -794,6 +816,8 @@
     decide(v) { const [id, i] = v.split(':'); C.decide(id, +i); },
     part(v) { const [id, n] = v.split(':'); C.buyPart(id, +n); },
     kit(v) { C.buyKit(v); },
+    fillIdle() { C.fillIdle(); },
+    inboxFilter(v) { UI.inboxFilter = v; },
     crew(v) { C.setScouts(+v); },
     offseason(v) { C.enterOffseason(v); },
     mode(v) { UI.mode = v; },
@@ -910,6 +934,18 @@
     UI.render();
     if (UI.tab !== was) window.scrollTo(0, 0);
   });
+  /* Hover cards: one floating box that follows whatever [data-tip] element the pointer is on. */
+  const tipBox = document.createElement('div');
+  tipBox.className = 'hovercard'; tipBox.hidden = true; document.body.appendChild(tipBox);
+  document.addEventListener('mouseover', (ev) => {
+    const el = ev.target.closest && ev.target.closest('[data-tip]');
+    if (!el) { tipBox.hidden = true; return; }
+    tipBox.textContent = el.dataset.tip; tipBox.hidden = false;
+    const r = el.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+    tipBox.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+    tipBox.style.top = (r.bottom + 6 + h > window.innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+  });
+  document.addEventListener('scroll', () => { tipBox.hidden = true; }, true);
   document.addEventListener('change', (ev) => {
     if (ev.target.id === 'savefile') {
       const f = ev.target.files[0];

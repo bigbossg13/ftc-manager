@@ -821,6 +821,29 @@
     let over = C.used() - C.hours();
     Object.keys(st.alloc).reverse().forEach((id) => { const cut = Math.min(over, st.alloc[id]); if (cut > 0) { st.alloc[id] -= cut; over -= cut; } });
   };
+  /** Hand out the idle hours: first whatever lets projects in progress finish, then the jobs
+      a team usually needs (maintenance, testing, practice, the portfolio), then fundraising
+      up to its cap and student training with the rest. Returns the hours assigned. */
+  C.fillIdle = function () {
+    const st = G.state, before = C.used();
+    const free = () => C.hours() - C.used();
+    const finish = (id, left) => { if (free() > 0 && !C.locked(id) && left > 0) { const want = Math.ceil(left / C.eff(id)) - (st.alloc[id] || 0); if (want > 0) C.setAlloc(id, Math.min(want, free())); } };
+    D.SUBS.forEach((x) => { const r = st.robot.subs[x.id]; if (r.active) finish(x.id, C.levelWork(x.id) - r.progress); });
+    if (st.pbot && st.pbot.active && st.pbot.season === st.season) finish('pbot', C.pbotWork() - C.pbot().progress);
+    if (C.inPre() && C.offBot().active) finish('offbot', C.offBotWork() - C.offBot().progress);
+    D.SUMMER.forEach((P) => { const x = (st.summer || {})[P.id]; if (x && x.active && !x.done) finish('sp_' + P.id, P.hours - x.progress); });
+    Object.keys(st.alloc).forEach((k) => { const sk = C.skillOf(k); if (sk && st.alloc[k] > 0 && !C.maxed(sk.id)) finish(k, C.skillHours(sk.id) - (C.tree().progress[sk.id] || 0)); });
+    const add = (id, h) => { if (free() > 0 && !C.locked(id) && h > 0) C.setAlloc(id, Math.min(h, free())); };
+    if (!C.inPre()) {
+      if (C.avgWear() >= 15) add('maintain', 10);
+      if (st.robot.rel < 88) add('test', st.robot.rel < 70 ? 20 : 10);
+      if (st.practice < 90) add('practice', 15);
+      if (st.awards.portfolio < 70) add('portfolio', 8);
+    }
+    add('fundraise', C.fundCap() - (st.alloc.fundraise || 0));
+    add('training', free());
+    return C.used() - before;
+  };
   C.skillAvg = function (k) {
     const top = G.state.students.map((s) => s[k]).sort((a, b) => b - a).slice(0, 6);
     return U.avg(top);
