@@ -600,7 +600,12 @@
     { id: 'qualRegional', text: 'Qualify for the Regional Championship', grant: 1500 },
     { id: 'qualWorlds', text: 'Qualify for the World Championship', grant: 3000 },
     { id: 'playoffsW', text: 'Reach the playoffs at the World Championship', grant: 5000 },
+    { id: 'honourW', text: 'Win your division or a judged award at the World Championship', grant: 8000 },
   ];
+  /* Reputation fades: each new season it loses this share of what is above the floor,
+     and gains get harder near the top (soft: how much a gain shrinks at 100). Missing a
+     top-tier goal costs more. */
+  D.REP = { fade: 0.25, floor: 20, soft: 0.6, missTop: -6, outreachCap: 10 };
 
   D.FIRST = ['Ava', 'Liam', 'Maya', 'Noah', 'Zoe', 'Eli', 'Priya', 'Mateo', 'Nora', 'Kai', 'Sofia', 'Jalen', 'Mei', 'Omar', 'Ruby', 'Diego', 'Hana', 'Theo', 'Amara', 'Lucas', 'Isla', 'Arjun', 'Chloe', 'Malik', 'Elena', 'Finn', 'Yuki', 'Sam', 'Leila', 'Owen', 'Tessa', 'Ravi', 'Jade', 'Marco', 'Ines', 'Caleb', 'Nia', 'Hugo', 'Anika', 'Jonah'];
   D.LAST = ['Nguyen', 'Garcia', 'Patel', 'Kim', 'Okafor', 'Rossi', 'Chen', 'Walker', 'Silva', 'Haddad', 'Novak', 'Reyes', 'Tanaka', 'Brooks', 'Larsen', 'Singh', 'Moreau', 'Diaz', 'Cohen', 'Ward', 'Ito', 'Mensah', 'Fischer', 'Lopez', 'Park', 'Bauer', 'Khan', 'Murphy', 'Sato', 'Rivera'];

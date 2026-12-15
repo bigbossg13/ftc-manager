@@ -90,7 +90,7 @@
   C.turn = () => (C.inPre() ? 'month' : 'week');
   C.yearLabel = (y) => y + '-' + String((y + 1) % 100).padStart(2, '0');
   const perk = (C.perk = (subId, kind) => D.VENDOR.reduce((a, x) => a + (G.state.perks[x.id] && x.sub === subId && x.kind === kind ? x.value : 0), 0));
-  const goalIndex = (rep) => (rep < 28 ? 0 : rep < 50 ? 1 : rep < 72 ? 2 : 3);
+  const goalIndex = (rep) => (rep < 28 ? 0 : rep < 50 ? 1 : rep < 72 ? 2 : rep < 88 ? 3 : 4);
 
   C.news = function (text) {
     const st = G.state;
@@ -99,7 +99,14 @@
   };
   C.pay = function (amount) { G.state.team.money -= amount; G.state.ledger.spent += amount; };
   C.earn = function (amount) { G.state.team.money += amount; G.state.ledger.income += amount; };
-  C.rep = function (d) { G.state.team.rep = U.clamp(G.state.team.rep + d, 0, 100); };
+  /** Change reputation. Gains shrink as reputation climbs: the top is hard to reach and hard to hold. */
+  C.rep = function (d) {
+    const t = G.state.team;
+    if (d > 0) d *= 1 - D.REP.soft * Math.pow(t.rep / 100, 2);
+    t.rep = U.clamp(t.rep + d, 0, 100);
+  };
+  /** Reputation lost at the start of the next season if nothing is done to keep it. */
+  C.repFade = () => Math.round(D.REP.fade * Math.max(0, G.state.team.rep - D.REP.floor));
 
   C.newGame = function (opts) {
     const diff = D.DIFFICULTY[opts.difficulty] || D.DIFFICULTY.normal;
@@ -883,7 +890,12 @@
       else if (id === 'practice') { st.practice = Math.min(100, st.practice + p * C.RATE.practice); C.addWear(p * D.WEAR.practice); }
       else if (id === 'maintain') maintain(p * C.RATE.maintain);
       else if (id === 'portfolio') st.awards.portfolio = Math.min(100, st.awards.portfolio + p * C.RATE.portfolio);
-      else if (id === 'outreach') { st.awards.outreach = Math.min(100, st.awards.outreach + p * C.RATE.outreach); C.rep(p * 0.021); }
+      else if (id === 'outreach') {
+        st.awards.outreach = Math.min(100, st.awards.outreach + p * C.RATE.outreach);
+        // Outreach builds a name only so fast: each season's first few points come easily, then it tails off.
+        const got = st.flags.outRep || 0, gain = p * 0.021 * Math.max(0, 1 - got / D.REP.outreachCap);
+        st.flags.outRep = got + gain; C.rep(gain);
+      }
       else if (id === 'fundraise') C.earn(C.fundYield(n));
     });
   }
@@ -1340,6 +1352,7 @@
     st.morale = U.clamp(st.morale + (rep ? 4 + rep : -4), 5, 100);
     if (s.seed > 0) st.flags[{ qual: 'playoffsQ', league: 'playoffsQ', regional: 'playoffsR', worlds: 'playoffsW' }[ev.type]] = true;
     if (ev.type === 'worlds' && s.result === 'Winning Alliance') st.flags.wonWorlds = true;
+    if (ev.type === 'worlds' && (s.divisionWin || s.result === 'Winning Alliance' || s.awards.length)) st.flags.honourW = true;
     if (worldInspire) {
       // The top honour in the sport: the whole program is transformed.
       st.flags.inspireWorlds = true;
@@ -1514,7 +1527,7 @@
   C.makeReview = function () {
     const st = G.state, goal = D.GOALS[st.goal];
     const met = !!st.flags[goal.id] || (st.goal === 0 && st.flags.qualRegional);
-    st.review = { goal: goal.text, met, grant: met ? goal.grant : 0, rep: met ? 6 : -3,
+    st.review = { goal: goal.text, met, grant: met ? goal.grant : 0, rep: met ? 6 : st.goal >= 3 ? D.REP.missTop : -3, fade: C.repFade(),
       graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name), knowhow: C.knowhowRisk(),
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
       income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
@@ -1537,6 +1550,8 @@
     }
     if (r.grant) C.earn(r.grant);
     C.rep(r.rep);
+    // Last year's results fade from memory: the program has to keep earning its name.
+    if (r.fade) { G.state.team.rep = Math.max(0, G.state.team.rep - r.fade); }
     st.ledger = { income: 0, spent: 0 };
     const forgotten = r.graduating.length ? loseKnowhow(r.knowhow || C.knowhowRisk()) : [];
     graduate(st, st.students.filter((s) => s.grade >= 12));
