@@ -359,9 +359,62 @@
     return true;
   };
   /** Scouting accuracy, 0-100: more scouts and the Match Scouting skill see more clearly. */
-  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting'), 0, 100);
+  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting') + C.pitFx().scout, 0, 100);
   /** Reliability gained at an event from students keeping the robot running. */
-  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0);
+  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0) + C.pitFx().rel;
+  /* ---------- Pit spot ---------- */
+  /** Teams that volunteer and do outreach get to pick their pit; others are assigned one. */
+  C.canPickPit = () => G.state.awards.outreach >= D.PIT_PICK.outreach || C.tier() >= D.PIT_PICK.tier;
+  C.pitFx = () => { const ev = G.state.event; return (ev && D.PITS[ev.pit]) || { rel: 0, scout: 0 }; };
+  C.setPit = function (id) {
+    const ev = G.state.event;
+    if (!ev || ev.crewLocked || !D.PITS[id] || !C.canPickPit()) return false;
+    const was = D.PITS[ev.pit];
+    if (was && was.morale) G.state.morale = U.clamp(G.state.morale - was.morale, 5, 100);
+    ev.pit = id;
+    if (D.PITS[id].morale) G.state.morale = U.clamp(G.state.morale + D.PITS[id].morale, 5, 100);
+    return true;
+  };
+  function assignPit(ev) {
+    ev.pitPicked = C.canPickPit();
+    ev.pit = ev.pitPicked ? 'queue' : U.pick(Object.keys(D.PITS));
+    if (D.PITS[ev.pit].morale) G.state.morale = U.clamp(G.state.morale + D.PITS[ev.pit].morale, 5, 100);
+  }
+
+  /* ---------- Worlds hotel ---------- */
+  C.hotelOpen = () => { const h = G.state.hotel; return !!(h && h.season === G.state.season && !h.booked); };
+  C.hotelPrice = function (tier) {
+    const st = G.state, h = st.hotel, weeks = Math.max(0, st.week - (h ? h.week : st.week));
+    return Math.round(D.HOTELS[tier].price * C.region().travel * (1 + D.HOTEL_RISE * weeks) / 10) * 10;
+  };
+  C.hotelLocked = function (tier) {
+    const st = G.state, h = st.hotel, x = D.HOTELS[tier];
+    if (!C.hotelOpen()) return 'Not open';
+    if (x.sellsOut && st.week - h.week >= x.sellsOut) return 'Sold out';
+    if (st.team.money < C.hotelPrice(tier)) return 'Not enough money';
+    return '';
+  };
+  C.bookHotel = function (tier) {
+    if (C.hotelLocked(tier)) return false;
+    const st = G.state, cost = C.hotelPrice(tier);
+    C.pay(cost); st.hotel.booked = tier; st.hotel.cost = cost;
+    C.news('Booked the Worlds hotel: ' + D.HOTELS[tier].name.toLowerCase() + ', ' + U.money(cost) + '.');
+    return true;
+  };
+  C.hotelFx = () => { const h = G.state.hotel; return (h && h.season === G.state.season && D.HOTELS[h.booked]) || { driver: 0, morale: 0 }; };
+  function checkInHotel() {
+    const st = G.state, h = st.hotel;
+    if (!h || h.season !== st.season) return;
+    if (!h.booked) {
+      // Nothing booked: whatever is left, at last-minute prices.
+      const cost = Math.round(C.hotelPrice('far') * (1 + D.HOTEL_LATE) / 10) * 10;
+      C.pay(cost); h.booked = 'far'; h.cost = cost;
+      C.news('Nobody booked a hotel for Worlds. The only rooms left are out by the airport, at ' + U.money(cost) + '.');
+    }
+    const fx = D.HOTELS[h.booked];
+    if (fx.morale) st.morale = U.clamp(st.morale + fx.morale, 5, 100);
+    st.event.feed.push('Checked in: ' + fx.name.toLowerCase() + (fx.driver ? ' (drive team ' + (fx.driver > 0 ? '+' : '') + fx.driver + ')' : '') + '.');
+  }
   /** What an event costs this team: the van takes a quarter off entry and travel. */
   C.eventFee = (c) => (G.state.facilities.van ? Math.round(c.fee * 0.75 / 10) * 10 : c.fee);
 
@@ -369,10 +422,11 @@
     const st = G.state;
     // Offseason events are played with the offseason robot and this year's drive team.
     const pit = st.event ? C.pitBonus() : 0;
+    const hotel = st.event && st.event.type === 'worlds' ? C.hotelFx().driver : 0;
     if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf(); return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill() }); }
     const w = (id) => Math.max(12, C.stat(id) - C.wearStatLoss(id));
     return { speed: w('drive'), intake: w('intake'), scorer: w('scorer'), endgame: w('endgame'),
-      auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit + (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: C.driverSkill() };
+      auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit + (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100) };
   };
   /* ---------- Wear and maintenance ---------- */
   C.wearMap = () => { const r = G.state.robot; if (!r.wear) r.wear = {}; return r.wear; };
@@ -921,7 +975,7 @@
           const c = C.concept(id), key = id + ':' + sub.concept;
           const ef = D.EFFORT[sub.effort] || D.EFFORT.std;
           sub.level++; sub.progress = 0; sub.active = false; sub.slip = 0; st.alloc[id] = 0;
-          if (ef.polish) sub.polish = (sub.polish || 0) + ef.polish;
+          if (ef.polish) { sub.polish = (sub.polish || 0) + ef.polish; st.flags.thorough = (st.flags.thorough || 0) + 1; }
           C.wearMap()[id] = (C.wearMap()[id] || 0) * 0.5; // the upgrade replaces a lot of worn parts
           if (st.kickoff) st.robot.lastUpgrade = st.week;
           st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * ef.rel * Math.max(0.1, 1 - 0.4 * C.power('fab') - 0.2 * C.power('power')));
@@ -1031,6 +1085,8 @@
     st.event.calWeek = cal.week;
     if (cal.type === 'regional') { st.event.slots = C.region().worlds; st.event.premierSlots = C.premierSlots(); }
     inspect(st.event, cal.week);
+    assignPit(st.event);
+    if (cal.type === 'worlds') checkInHotel();
     alumJudge(st, st.event);
     alumRivals(st.event);
     if (cal.type === 'regional' || cal.type === 'worlds') st.event.coachCompass = coachNominated();
@@ -1126,6 +1182,8 @@
     }
     if (out === 'month') restock();
     rollInbox(out === 'event');
+    trend();
+    C.checkAchievements();
     // A month's plan shrinks to a week's at kickoff; never carry more than a project still needs.
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
@@ -1136,6 +1194,61 @@
     C.sanitizeAlloc();
     return out;
   };
+
+  /* ---------- Achievements ---------- */
+  const ACH_KEY = 'ftc-manager-achievements';
+  /** Achievements unlocked in any career in this browser. */
+  C.achievementsEver = function () {
+    try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(ACH_KEY)) || '{}'); } catch (err) { return {}; }
+  };
+  function unlock(id) {
+    const st = G.state;
+    st.achievements = st.achievements || {};
+    if (st.achievements[id]) return;
+    const a = D.ACHIEVEMENTS.find((x) => x.id === id);
+    if (!a) return;
+    st.achievements[id] = { season: st.season, date: C.dateLabel() };
+    C.news('🏅 Achievement unlocked: ' + a.name + '. ' + a.desc);
+    (st.toasts = st.toasts || []).push(id);
+    try {
+      if (typeof localStorage !== 'undefined') { const all = C.achievementsEver(); if (!all[id]) { all[id] = { team: st.team.number, season: st.season }; localStorage.setItem(ACH_KEY, JSON.stringify(all)); } }
+    } catch (err) { /* private mode: kept in this career only */ }
+  }
+  /** Check everything that can be read from the state; ev/s add an event that just ended. */
+  C.checkAchievements = function (ev, s) {
+    const st = G.state, b = (t) => st.banners.some((x) => x.text === t || (t === 'Division' && / Division Winner$/.test(x.text)));
+    if (ev && s && ev.type !== 'offseason') {
+      if (ev.stats.P && ev.stats.P.w > 0) unlock('firstWin');
+      if (s.seed > 0) unlock('playoffs');
+      if (s.rank === 1 && ev.type !== 'meet') unlock('captain');
+      if (ev.type !== 'meet' && ev.stats.P && ev.stats.P.l === 0 && ev.stats.P.n >= 4) unlock('unbeaten');
+      if (s.result === 'Winning Alliance' && s.seed >= 3) unlock('underdog');
+    }
+    if (b('Winning Alliance')) unlock('eventWin');
+    if (b('Inspire Award') || b('World Inspire Award')) unlock('inspire');
+    if (b('Compass Award')) unlock('compass');
+    if (st.flags.qualWorlds) unlock('worlds');
+    if (b('Division')) unlock('division');
+    if (st.flags.wonWorlds) unlock('worldChamp');
+    if (st.flags.inspireWorlds) unlock('worldInspire');
+    if (b('Offseason Champion') || b('Premier Event Champion')) unlock('offChamp');
+    if (D.SUBS.some((x) => st.robot.subs[x.id].level >= C.concept(x.id).max)) unlock('maxed');
+    if ((st.flags.thorough || 0) >= 5) unlock('thorough');
+    if (st.flags.defWin) unlock('defender');
+    if (D.SKILLS.filter((k) => C.has(k.id)).length >= 10) unlock('skills');
+    if (st.team.rep >= 90) unlock('rep90');
+    if (st.team.money >= 20000) unlock('bank');
+    if (C.tier() >= 3) unlock('flagship');
+  };
+  C.achievementCareer = () => unlock('career');
+
+  /* ---------- Season trend, for the History charts ---------- */
+  function trend() {
+    const st = G.state, p = C.playerPerf();
+    (st.trend = st.trend || []).push({ s: st.season, d: C.dateLabel(), rep: Math.round(st.team.rep), money: Math.round(st.team.money),
+      power: st.kickoff ? Math.round((p.speed + p.intake + p.scorer + p.endgame + p.auto) / 5) : null });
+    if (st.trend.length > 260) st.trend.splice(0, st.trend.length - 260);
+  }
 
   /* ---------- Inbox ---------- */
   C.mail = function (from, title, body) {
@@ -1388,6 +1501,7 @@
         congrats({ kind: 'win', title: ev.premier ? 'Premier Event Champions!' : 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' + ev.name + '.'].concat(ev.premier ? ['Reputation +' + rep + '. Teams from all over will remember that number.'] : [], ['A new banner hangs on the Season screen and the drive team comes home sharper.']) });
       }
       o.done = true; o.summary = s;
+      C.checkAchievements(ev, s);
       C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + '. The drive team comes home sharper.');
       st.event = null;
       return;
@@ -1399,6 +1513,7 @@
       st.morale = U.clamp(st.morale + (s.wins - s.losses) * 2, 5, 100);
       cal.done = true; cal.summary = s;
       C.news(ev.name + ': ' + s.record + ', now ranked ' + s.rank + ' of ' + s.of + ' in the league.');
+      C.checkAchievements(ev, s);
       st.event = null;
       return;
     }
@@ -1444,6 +1559,10 @@
         const gift = first ? 500 : 2500;
         C.earn(gift);
         C.news('Qualified for the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '! Supporters chip in ' + U.money(gift) + '.');
+        if (!first) {
+          st.hotel = { season: st.season, week: st.week, booked: null };
+          C.mail('Travel', 'Book the Worlds hotel', 'Hotel rooms near the World Championship go fast. Prices rise about ' + Math.round(D.HOTEL_RISE * 100) + '% a week from now, the walking-distance hotel sells out in ' + D.HOTELS.near.sellsOut + ' weeks, and if nothing is booked by Worlds the team gets whatever is left at last-minute prices. Book on the HQ page.');
+        }
       }
     }
     const partners = s.seed > 0 ? (ev.alliances[s.seed - 1] || []).filter((id) => id !== 'P').map((id) => { const t = G.Event.team(ev, id); return t.num + ' ' + t.name; }) : [];
@@ -1503,6 +1622,7 @@
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;
     C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + (s.awards.length ? ', ' + s.awards.join(' + ') : '') + '.');
+    C.checkAchievements(ev, s);
     st.event = null;
   };
 
@@ -1615,7 +1735,10 @@
 
   C.nextSeason = function () {
     const st = G.state, r = st.review;
-    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion, inspire: r.inspire, coachCompass: r.coachCompass });
+    const pf = C.playerPerf();
+    st.history.push({ season: st.season, year: st.year, game: st.game, goal: r.goal, met: r.met, events: r.events, champion: r.champion, inspire: r.inspire, coachCompass: r.coachCompass,
+      rep: Math.round(st.team.rep), money: Math.round(st.team.money), power: Math.round((pf.speed + pf.intake + pf.scorer + pf.endgame + pf.auto) / 5) });
+    if (st.mode !== 'single' && st.season >= D.CAREER_SEASONS) C.achievementCareer();
     if (r.gift) {
       if (r.gift.facility) st.facilities[r.gift.facility] = true;
       if (r.gift.parts) Object.keys(r.gift.parts).forEach((id) => { st.inventory[id] = (st.inventory[id] || 0) + r.gift.parts[id]; });

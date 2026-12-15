@@ -274,8 +274,8 @@
   M.run = function (m) { while (!m.done) M.step(m); return M.result(m); };
   M.result = function (m) {
     const [r, b] = M.totals(m);
-    const contrib = {};
-    m.robots.forEach((x) => { contrib[x.id] = x.pts; });
-    return { r, b, winner: r > b ? 0 : b > r ? 1 : -1, score: m.score, contrib };
+    const contrib = {}, roles = {};
+    m.robots.forEach((x) => { contrib[x.id] = x.pts; roles[x.id] = x.plan.role || 'score'; });
+    return { r, b, winner: r > b ? 0 : b > r ? 1 : -1, score: m.score, contrib, roles };
   };
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);

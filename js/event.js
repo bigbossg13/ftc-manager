@@ -103,6 +103,7 @@
   E.complete = function (ev, m, res) {
     m.res = { r: res.r, b: res.b };
     if (E.hasPlayer(m) && m.kind === 'qual' && ev.noShow > 0) ev.noShow--;
+    if (E.hasPlayer(m) && m.kind === 'playoff' && res.roles && res.roles.P === 'defend' && res.winner === (m.red.includes('P') ? 0 : 1)) G.state.flags.defWin = true;
     if (E.hasPlayer(m)) { ev.crewLocked = true; if (ev.type !== 'offseason') G.Career.matchWear(); } // the event crew is set once you have played
     if (m.kind === 'qual') {
       [m.red, m.blue].forEach((al, side) => al.forEach((id) => {

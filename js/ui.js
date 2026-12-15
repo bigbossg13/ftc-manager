@@ -81,7 +81,7 @@
     { id: 'robot', name: 'Robot', pages: [['build', 'Build'], ['skills', 'Skills'], ['shop', 'Parts & Shop'], ['workshop', 'Workshop']] },
     { id: 'team', name: 'Team', pages: [['team', 'Students'], ['mentors', 'Mentors']] },
     { id: 'program', name: 'Program', pages: [['program', 'Budget & sponsors'], ['growth', 'Growth'], ['alumni', 'Alumni']] },
-    { id: 'season', name: 'Season', pages: [['season', 'Calendar & game'], ['rivals', 'Rivals'], ['offseason', 'Offseason events'], ['history', 'History & banners']] },
+    { id: 'season', name: 'Season', pages: [['season', 'Calendar & game'], ['rivals', 'Rivals'], ['offseason', 'Offseason events'], ['history', 'History & banners'], ['achievements', 'Achievements']] },
   ];
   /** Old page ids from earlier versions and saves. */
   const ALIAS = { sponsors: 'program', inventory: 'shop' };
@@ -155,6 +155,18 @@
     if (!items.length) return '<p class="good" style="margin:12px 0 0">Nothing needs your attention. Good to go.</p>';
     return '<div class="todo"><h3>Needs attention</h3>' + items.slice(0, 6).map((x) => '<div class="row spread"><span>' + x[0] + '</span>' + x[1] + '</div>').join('') + '</div>';
   }
+  /** Booking a hotel for Worlds, once the team has qualified. */
+  function hotelCard() {
+    const st = G.state, h = st.hotel;
+    if (!h || h.season !== st.season || st.event) return '';
+    if (h.booked) return '';
+    const weeks = st.week - h.week;
+    const rows = Object.keys(D.HOTELS).map((k) => { const x = D.HOTELS[k], why = C.hotelLocked(k);
+      return '<tr><td><b>' + x.name + '</b><div class="muted">' + x.desc + (x.driver ? ' Drive team ' + (x.driver > 0 ? '+' : '') + x.driver + ', morale ' + (x.morale > 0 ? '+' : '') + x.morale + ' at Worlds.' : '') + (x.sellsOut && !why ? ' Sells out ' + (x.sellsOut - weeks <= 1 ? 'after this week' : 'in ' + (x.sellsOut - weeks) + ' weeks') + '.' : '') + '</div></td><td class="right">' +
+        (why === 'Sold out' ? '<span class="tag s">Sold out</span>' : btn('Book · ' + U.money(C.hotelPrice(k)), 'hotel', k, { off: !!why, title: why, cls: 'small' + (k === 'near' && !why ? ' primary' : '') })) + '</td></tr>'; }).join('');
+    return '<div class="card c12 hl"><div class="row spread"><h3>Book the Worlds hotel</h3><span class="muted">' + (weeks ? 'Prices are up ' + Math.round(weeks * D.HOTEL_RISE * 100) + '% since you qualified' : 'Prices go up every week you wait') + '</span></div><div class="scroll"><table>' + rows + '</table></div>' +
+      tip('If nothing is booked by Worlds, the team gets the airport hotel at last-minute prices.') + '</div>';
+  }
   function hq() {
     const st = G.state, next = C.nextEvent(), goal = D.GOALS[st.goal];
     let up;
@@ -169,7 +181,7 @@
     } else up = '<h2>Season complete</h2><p class="muted">No more events for the team this season.</p>' + btn('Go to season review ▶', 'advance', undefined, { cls: 'primary big' });
     const open = st.inbox.filter((m) => !m.done);
     const decide = open.length ? '<div class="c12 decisions"><h3>Decide before the ' + C.turn() + ' moves on</h3>' + open.map(msgCard).join('') + '</div>' : '';
-    return '<div class="grid">' + decide + '<div class="card c8 hl">' + up + '</div>' +
+    return '<div class="grid">' + decide + hotelCard() + '<div class="card c8 hl">' + up + '</div>' +
       '<div class="card c4"><h3>Season goal</h3><p>' + goal.text + '</p><p class="muted">Meet it for a ' + U.money(goal.grant) + ' grant and a reputation boost.<span class="tip"> Goals get harder as your reputation grows.</span></p>' +
       (st.flags[goal.id] ? '<span class="tag a">Achieved</span>' : '') + '</div>' +
       perfCard() +
@@ -563,11 +575,41 @@
       season: () => '<div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar' + (C.region().id === 'home' ? '' : ' · ' + C.region().name + ' (' + (C.region().format === 'league' ? 'league' : 'qualifiers') + ', ' + C.region().worlds + ' Worlds spots)') + '</h3><div class="timeline"><div class="' + (st.kickoff ? '' : 'next') + '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') + '</div></div>' + cal + '</div></div>' + '<div class="card c12"><h3>The game</h3>' + (st.kickoff ? '<h2>' + D.game(st.game).name + '</h2>' + gameInfo(D.game(st.game)) : '<p class="muted">Revealed at kickoff.</p>') + '</div>' + oaCard(),
       rivals: () => '<div class="card c12"><h3>Top programs in ' + (C.region().id === 'home' ? 'your region' : C.region().name) + '</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>',
       offseason: () => offCard(),
-      history: () => '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' + (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : ''),
+      history: () => charts() + '<div class="card c12"><h3>Banners</h3>' + (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') + '</div>' + (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : ''),
     }[part || 'season'];
     return '<div class="grid">' + page() + '</div>';
   }
 
+  /** Line chart of one series from the season trend, with a marker at each new season. */
+  function lineChart(label, key, fmt, color, lo) {
+    const pts = (G.state.trend || []).filter((x) => x[key] != null);
+    if (pts.length < 2) return '<div class="chart"><h3>' + label + '</h3><p class="muted">Play a few turns to see it.</p></div>';
+    const W = 560, H = 160, padL = 46, padB = 18, vals = pts.map((x) => x[key]);
+    const min = lo != null ? lo : Math.min.apply(null, vals), max = Math.max.apply(null, vals.concat([min + 1]));
+    const X = (i) => padL + i / (pts.length - 1) * (W - padL - 8), Y = (v) => 8 + (1 - (v - min) / (max - min)) * (H - padB - 8);
+    const seasons = pts.map((x, i) => [x.s, i]).filter((x, i, a) => i === 0 || a[i - 1][0] !== x[0]);
+    return '<div class="chart"><h3>' + label + '</h3><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + label + ' over time">' +
+      [min, (min + max) / 2, max].map((v) => '<line x1="' + padL + '" x2="' + (W - 8) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="grid"/><text x="' + (padL - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>').join('') +
+      seasons.map(([s, i]) => '<line x1="' + X(i) + '" x2="' + X(i) + '" y1="8" y2="' + (H - padB) + '" class="sep"/><text x="' + (X(i) + 3) + '" y="' + (H - 4) + '">S' + s + '</text>').join('') +
+      '<polyline fill="none" stroke="' + color + '" stroke-width="2.5" points="' + pts.map((x, i) => X(i).toFixed(1) + ',' + Y(x[key]).toFixed(1)).join(' ') + '"/>' +
+      '<circle cx="' + X(pts.length - 1) + '" cy="' + Y(vals[vals.length - 1]) + '" r="4" fill="' + color + '"/></svg>' +
+      '<div class="muted">Now ' + fmt(vals[vals.length - 1]) + ' · high ' + fmt(Math.max.apply(null, vals)) + '</div></div>';
+  }
+  function charts() {
+    const st = G.state, seasons = st.history.filter((h) => h.power != null);
+    const bars = seasons.length ? '<div class="chart"><h3>Robot by season</h3>' + seasons.map((h) => '<div class="stat"><span>S' + h.season + ' ' + D.game(h.game).name + '</span>' + bar(h.power, 'b') + '<b class="num right">' + h.power + '</b></div>').join('') +
+      '<div class="muted">Average of the five subsystem stats at the end of each season.</div></div>' : '';
+    return '<div class="card c12"><h3>Trends</h3><div class="charts">' + lineChart('Reputation', 'rep', (v) => Math.round(v), '#f57e25', 0) + lineChart('Budget', 'money', (v) => U.money(v), '#46c37b') + lineChart('Robot strength', 'power', (v) => Math.round(v), '#3e7bfa') + bars + '</div></div>';
+  }
+  /** Achievements: this career's, and those from other careers in this browser. */
+  function achievementsPage() {
+    const st = G.state, mine = st.achievements || {}, ever = C.achievementsEver();
+    const got = D.ACHIEVEMENTS.filter((a) => mine[a.id]).length;
+    return '<div class="grid"><div class="card c12"><h3>Achievements · ' + got + ' of ' + D.ACHIEVEMENTS.length + ' this career</h3><div class="achs">' + D.ACHIEVEMENTS.map((a) => {
+      const m = mine[a.id], v = ever[a.id];
+      return '<div class="ach ' + (m ? 'got' : v ? 'ever' : '') + '"><span class="ach-icon">' + (m ? '🏅' : v ? '🎖️' : '🔒') + '</span><div><b>' + a.name + '</b><div class="muted">' + a.desc + '</div><div class="muted">' + (m ? 'Season ' + m.season + ', ' + m.date : v ? 'Earned in another career' : 'Not yet') + '</div></div></div>';
+    }).join('') + '</div>' + tip('Achievements are kept in this browser across careers too: ones earned in another career show a medal of their own.') + '</div></div>';
+  }
   /** The banner wall, one row per season, newest first. */
   function bannerWall() {
     const st = G.state, seasons = [];
@@ -678,12 +720,19 @@
       '<div class="row" style="margin-top:14px">' + btn('Pack up and head home ▶', 'leave', undefined, { cls: 'primary big' }) + '</div>';
   }
 
+  /** The team's pit spot: picked by teams that volunteer and do outreach, assigned otherwise. */
+  function pitRow(ev) {
+    if (!ev.pit || !D.PITS[ev.pit]) return '';
+    const P = D.PITS[ev.pit];
+    if (!ev.pitPicked || ev.crewLocked) return '<h3 style="margin-top:12px">Pit spot</h3><p style="margin:0"><b>' + P.name + '</b> <span class="muted">· ' + P.desc + (ev.pitPicked ? '' : ' Assigned: teams with an outreach record of ' + D.PIT_PICK.outreach + ' or more pick their own.') + '</span></p>';
+    return '<h3 style="margin-top:12px">Pit spot · you pick</h3>' + seg('pit', ev.pit, Object.keys(D.PITS).map((k) => [k, D.PITS[k].name])) + '<p class="muted" style="margin:6px 0 0">' + P.desc + ' Your volunteering earned an early pick.</p>';
+  }
   function crewCard(ev) {
     const pool = C.crewPool(), sc = C.eventScouts(), lock = ev.crewLocked;
     return '<div class="card" style="margin-bottom:14px"><h3>Event crew</h3><div class="row spread"><span><b>' + sc + '</b> scouting · <b>' + (pool - sc) + '</b> in the pit</span>' +
       '<span class="step">' + btn('−', 'crew', -1, { off: lock || sc <= 0, title: 'Move a scout to the pit' }) + btn('+', 'crew', 1, { off: lock || sc >= pool, title: 'Send a pit crew member to scout' }) + '</span></div>' +
       '<table style="margin-top:6px"><tr><td>Scouting accuracy</td><td class="right num"><b>' + C.scoutAccuracy(sc) + '%</b></td></tr><tr><td>Pit crew</td><td class="right num"><b>+' + C.pitBonus() + '</b> reliability</td></tr></table>' +
-      '<p class="muted" style="margin-top:6px">' + (lock ? 'Locked in for this event.' : 'Set before your first match; it stays for the event.') + ' The ' + pool + ' students not on the drive team make up the crew.</p></div>';
+      '<p class="muted" style="margin-top:6px">' + (lock ? 'Locked in for this event.' : 'Set before your first match; it stays for the event.') + ' The ' + pool + ' students not on the drive team make up the crew.</p>' + pitRow(ev) + '</div>';
   }
 
   /** The da Vinci field at Worlds: division winners in a round robin, then the top two in the finals. */
@@ -785,7 +834,7 @@
   }
 
   const screens = { hq, inbox, build, skills, workshop, shop, team: () => team('students'), mentors: () => team('mentors'), program, growth, alumni: alumniPage,
-    season: () => season('season'), rivals: () => season('rivals'), offseason: () => season('offseason'), history: () => season('history'), event: eventScreen, help };
+    season: () => season('season'), rivals: () => season('rivals'), offseason: () => season('offseason'), history: () => season('history'), achievements: achievementsPage, event: eventScreen, help };
 
   UI.render = function () {
     if (!G.state) {
@@ -800,7 +849,9 @@
     if (sec) UI.last[sec.id] = UI.tab;
     document.body.classList.toggle('notips', !UI.tipsOn());
     document.body.classList.toggle('inmatch', !!UI.live);
-    app.innerHTML = top() + '<main>' + screens[UI.tab]() + '</main><footer>FTC Manager v' + G.VERSION + ' · unofficial fan project, not affiliated with <i>FIRST</i></footer>' + modal();
+    const toasts = (G.state.toasts || []).map((id) => D.ACHIEVEMENTS.find((x) => x.id === id)).filter(Boolean);
+    G.state.toasts = [];
+    app.innerHTML = (toasts.length ? '<div class="toasts">' + toasts.map((a) => '<div class="toast">🏅 <b>' + a.name + '</b><span>' + a.desc + '</span></div>').join('') + '</div>' : '') + top() + '<main>' + screens[UI.tab]() + '</main><footer>FTC Manager v' + G.VERSION + ' · unofficial fan project, not affiliated with <i>FIRST</i></footer>' + modal();
     if (UI.live) V.refresh();
   };
 
@@ -817,6 +868,8 @@
     part(v) { const [id, n] = v.split(':'); C.buyPart(id, +n); },
     kit(v) { C.buyKit(v); },
     fillIdle() { C.fillIdle(); },
+    hotel(v) { C.bookHotel(v); },
+    pit(v) { C.setPit(v); },
     inboxFilter(v) { UI.inboxFilter = v; },
     crew(v) { C.setScouts(+v); },
     offseason(v) { C.enterOffseason(v); },

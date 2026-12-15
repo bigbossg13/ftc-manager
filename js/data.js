@@ -245,6 +245,48 @@
   };
   /* Practice robot: a second copy of this season's robot for driving and testing. */
   D.PBOT = { partShare: 0.5, hoursBase: 25, hoursPerLevel: 3, minBuilt: 3, practice: 0.25, test: 0.1 };
+  /* ---- Worlds hotels. Booking opens when the team qualifies; prices climb every week
+     and the closest hotel sells out. driver/morale apply at Worlds. ---- */
+  D.HOTELS = {
+    near: { name: 'Walking distance', price: 1400, driver: 4, morale: 4, sellsOut: 2, desc: 'Next to the venue: everyone sleeps in and walks over.' },
+    mid: { name: 'Shuttle ride', price: 900, driver: 0, morale: 0, desc: 'A twenty-minute shuttle each way.' },
+    far: { name: 'Out by the airport', price: 550, driver: -4, morale: -3, desc: 'Cheap, but early buses and late nights.' },
+  };
+  D.HOTEL_RISE = 0.15; // price rise per week after qualifying
+  D.HOTEL_LATE = 0.5; // last-minute markup if nothing is booked by Worlds
+  /* ---- Pit spots. Teams that volunteer and do outreach get to pick (pick-a-pit);
+     everyone else is assigned one. ---- */
+  D.PITS = {
+    queue: { name: 'Next to the queue', rel: 3, scout: 0, desc: 'Quick to the field and back: +3 reliability from faster fixes between matches.' },
+    stands: { name: 'By the stands', rel: 0, scout: 10, desc: 'Scouts are never far from their seats: +10 scouting accuracy.' },
+    corner: { name: 'Far corner', rel: 0, scout: 0, morale: 2, desc: 'Quiet and roomy: +2 morale.' },
+  };
+  D.PIT_PICK = { outreach: 40, tier: 2 };
+  /* ---- Achievements. They are kept across careers in this browser too. ---- */
+  const ach = (id, name, desc) => ({ id, name, desc });
+  D.ACHIEVEMENTS = [
+    ach('firstWin', 'First win', 'Win a match.'),
+    ach('playoffs', 'Playoff bound', 'Play in an event\'s playoffs.'),
+    ach('captain', 'Top seed', 'Finish qualification ranked first.'),
+    ach('unbeaten', 'Unbeaten', 'Go through qualification at an event without a loss.'),
+    ach('eventWin', 'Champions', 'Win an event.'),
+    ach('underdog', 'Underdog', 'Win an event from the third alliance or lower.'),
+    ach('inspire', 'Inspired', 'Win an Inspire Award.'),
+    ach('compass', 'True north', 'Win a Compass Award.'),
+    ach('worlds', 'Going to Worlds', 'Qualify for the World Championship.'),
+    ach('division', 'Division winners', 'Win a division at the World Championship.'),
+    ach('worldChamp', 'World Champions', 'Win the World Championship.'),
+    ach('worldInspire', 'Best in the world', 'Win the World Inspire Award.'),
+    ach('offChamp', 'Summer champions', 'Win an offseason event.'),
+    ach('maxed', 'Maxed out', 'Take a subsystem to its highest level.'),
+    ach('thorough', 'Measure twice', 'Finish five Thorough builds in one season.'),
+    ach('defender', 'Lockdown', 'Win a playoff match while playing defense.'),
+    ach('skills', 'Know-how', 'Learn 10 skills.'),
+    ach('rep90', 'Household name', 'Reach 90 reputation.'),
+    ach('bank', 'Rainy-day fund', 'Have $20,000 in the bank.'),
+    ach('flagship', 'Flagship', 'Reach the flagship program tier.'),
+    ach('career', 'The long haul', 'Finish a five-season career.'),
+  ];
   D.ROLE_NAMES = { score: 'Score', defend: 'Play defense', feed: 'Feed partner' };
 
   /* ---- Robot subsystems and the design concepts available for each ---- */
