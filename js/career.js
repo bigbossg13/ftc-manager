@@ -109,7 +109,8 @@
   C.repFade = () => Math.round(D.REP.fade * Math.max(0, G.state.team.rep - D.REP.floor));
 
   C.newGame = function (opts) {
-    const diff = D.DIFFICULTY[opts.difficulty] || D.DIFFICULTY.normal;
+    // A real team's profile (js/realteam.js) overrides the starting situation it is based on.
+    const diff = Object.assign({}, D.DIFFICULTY[opts.difficulty] || D.DIFFICULTY.normal, opts.profile || null);
     const region = D.homeRegion(opts.region) || null;
     const st = (G.state = {
       region: region ? region.id : null,
@@ -140,7 +141,10 @@
       st.year = g.year || 2026;
     } else st.order = D.REAL.map((g) => g.id);
     setupSeason(st);
-    C.news('Team ' + st.team.number + ' ' + st.team.name + ' is founded. Kickoff is in September.');
+    if (opts.profile) {
+      st.real = { desc: opts.profile.desc, level: opts.profile.level };
+      C.news('Team ' + st.team.number + ' ' + st.team.name + ' starts its career from its real history. ' + opts.profile.desc + ' Kickoff is in September.');
+    } else C.news('Team ' + st.team.number + ' ' + st.team.name + ' is founded. Kickoff is in September.');
     return st;
   };
 
