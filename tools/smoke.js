@@ -34,6 +34,7 @@ function botWeek() {
   if (C.starterSubs && st.team.number % 2 === 1) { if (!st.openAlliance && C.joinOA()) bump('open alliance'); if (C.buyStarter()) bump('starter bot'); }
   // Lowest level first: early levels are the cheapest stats.
   D.SUBS.slice().sort((a, b) => st.robot.subs[a.id].level - st.robot.subs[b.id].level).forEach((s) => C.startUpgrade(s.id));
+  if (st.team.money > 2500 && C.startPbot()) bump('practice robot');
   const active = D.SUBS.filter((s) => st.robot.subs[s.id].active).map((s) => s.id);
   C.setAlloc('test', st.robot.rel < 75 ? 12 : 6);
   if (C.avgWear() > 25) C.setAlloc('maintain', C.avgWear() > 50 ? 12 : 6);

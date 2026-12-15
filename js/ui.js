@@ -115,6 +115,7 @@
     const stalled = D.SUBS.filter((s) => st.robot.subs[s.id].active && !st.alloc[s.id]).map((s) => s.name);
     if (C.inPre()) {
       if (C.offBot().active && !st.alloc.offbot) stalled.push('Offseason robot');
+      if (st.pbot && st.pbot.active && st.pbot.season === st.season && !st.alloc.pbot) stalled.push('Practice robot');
       D.SUMMER.forEach((P) => { const x = (st.summer || {})[P.id]; if (x && x.active && !x.done && !st.alloc['sp_' + P.id]) stalled.push(P.name); });
     }
     if (stalled.length) items.push([stalled.join(', ') + (stalled.length === 1 ? ' is' : ' are') + ' in progress with no hours this ' + C.turn() + '.', go('Plan', 'build')]);
@@ -166,8 +167,8 @@
       '<input class="hrs" type="number" min="0" step="1" inputmode="numeric" aria-label="Hours" data-c="hours" data-v="' + id + '" value="' + n + '"><span class="muted">h</span>' +
       btn('+', 'alloc', id + ':5', { off: C.used() >= C.hours(), title: 'Add 5 hours' }) + '</span>';
   }
-  const ACT_COLORS = { maintain: '#6c8ebf', research: '#ffffff', summer: '#e0a458', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
-  const actName = (id) => (id === 'research' ? 'Skill Development' : id === 'summer' ? 'Summer projects' : id === 'offbot' ? 'Offseason robot' : (D.sub(id) || D.ACTS.find((a) => a.id === id)).name);
+  const ACT_COLORS = { pbot: '#b5835a', maintain: '#6c8ebf', research: '#ffffff', summer: '#e0a458', offbot: '#c86b3c', drive: '#f57e25', intake: '#f0c33d', scorer: '#e5484d', endgame: '#d6409f', software: '#8e6cf0', test: '#3e7bfa', practice: '#2bb8c4', portfolio: '#46c37b', outreach: '#9bd44a', fundraise: '#c9a36b', training: '#9aa5b8' };
+  const actName = (id) => (id === 'research' ? 'Skill Development' : id === 'summer' ? 'Summer projects' : id === 'offbot' ? 'Offseason robot' : id === 'pbot' ? 'Practice robot' : (D.sub(id) || D.ACTS.find((a) => a.id === id)).name);
   /** The week's team hours as one stacked bar, a segment per job. */
   function hoursBar(legend) {
     const st = G.state, total = C.hours() || 1, free = C.hours() - C.used();
@@ -255,8 +256,9 @@
       const r = st.robot.subs[s.id], c = C.concept(s.id), n = st.alloc[s.id] || 0;
       let proj;
       if (r.active) {
-        const need = C.levelWork(s.id), eta = n ? Math.ceil((need - r.progress) / (n * C.eff(s.id))) : 0;
-        proj = '<div>Building level ' + (r.level + 1) + '</div>' + bar(r.progress / need * 100) + '<div class="muted">' + Math.floor(r.progress) + ' / ' + need + ' h' + (n ? ' · about ' + eta + ' wk' : ' · no hours assigned') + '</div>';
+        const need = C.levelWork(s.id), eta = n ? Math.max(1, Math.ceil((need - r.progress) / (n * C.eff(s.id)))) : 0;
+        proj = '<div>Building level ' + (r.level + 1) + (r.slip ? ' <span class="tag s" title="Setbacks add rework hours to this level">Setback +' + r.slip + ' h</span>' : '') + '</div>' + bar(r.progress / need * 100) + '<div class="muted">' + Math.floor(r.progress) + ' / ' + need + ' h' + (n ? ' · about ' + eta + ' ' + (C.inPre() ? 'mo' : 'wk') : ' · no hours assigned') + '</div>' +
+          '<div class="effort">' + seg('effort', s.id + ':' + (r.effort || 'std'), Object.keys(D.EFFORT).map((k) => [s.id + ':' + k, D.EFFORT[k].name])) + '</div><div class="muted">Setback risk ' + Math.round(C.slipChance(s.id) * 100) + '% a ' + C.turn() + '</div>';
       } else {
         const why = C.canUpgrade(s.id);
         const need = C.recipe(s.id), short = C.missing(s.id), cost = C.levelCost(s.id);
@@ -281,14 +283,25 @@
     return '<div class="grid"><div class="card c12"><div class="row spread"><div><h2>This ' + C.turn() + '\'s plan</h2><span class="muted">Team hours assigned: </span><b>' + C.used() + ' / ' + C.hours() + ' h</b>' + (C.oaHours() ? ' <span class="muted">(after ' + C.oaHours() + ' h of Open Alliance posts)</span>' : '') + '</div>' +
       (C.inPre() ? '<span class="tag">Offseason month: ' + D.HOURS.perStudentMonth + ' h per student + ' + D.HOURS.monthBase + '</span>' : '<div class="row"><span class="muted" title="Overtime: +18 h, −5 morale a week. Light week: −' + D.LIGHT_WEEK.hours + ' h, +' + D.LIGHT_WEEK.morale + ' morale a week.">Pace</span>' + seg('workPace', st.overtime ? 'over' : st.light ? 'light' : 'normal', [['light', 'Light week'], ['normal', 'Normal'], ['over', 'Overtime']]) + '<span class="muted">' + (st.overtime ? '+18 h, −5 morale' : st.light ? '−' + D.LIGHT_WEEK.hours + ' h, +' + D.LIGHT_WEEK.morale + ' morale' : '') + '</span></div>') + '</div>' + hoursBar(true) +
       '<p class="muted" style="margin-top:10px"><span class="tip">Type hours into any job, or use − and + for steps of 5. Projects and skills keep their hours until they finish; other jobs reset each turn. Efficiency is how much standard work one of your hours gets done. </span>Efficiency: ' + effRow + '</p></div>' +
-      adviceCard() + starterCard() + offBotCard() + summerCard() +
-      '<div class="card c12"><h3>Robot' + (st.kickoff ? ' · ' + D.game(st.game).name : '') + '</h3><div class="scroll"><table><tr><th>Subsystem</th><th>Design concept</th><th>Level</th><th>Project</th><th class="right">Hours this ' + C.turn() + '</th></tr>' + subs + '</table></div>' +
-      tip('The drivetrain can be started in the offseason, before the game is known; everything else waits for kickoff. Advanced concepts need a skill from the Skills page first. Changing a concept halves that subsystem\'s level. Experience with a concept carries into future seasons and makes it quicker to build.') + '</div>' +
+      adviceCard() + starterCard() + offBotCard() + summerCard() + pbotCard() +
+      '<div class="card c12"><div class="row spread"><h3>Robot' + (st.kickoff ? ' · ' + D.game(st.game).name : '') + '</h3><div class="row"><span class="muted" title="' + Object.keys(D.EFFORT).map((k) => D.EFFORT[k].name + ': ' + D.EFFORT[k].desc).join('. ') + '.">New projects</span>' + seg('buildStyle', st.buildStyle || 'std', Object.keys(D.EFFORT).map((k) => [k, D.EFFORT[k].name])) + '</div></div><div class="scroll"><table><tr><th>Subsystem</th><th>Design concept</th><th>Level</th><th>Project</th><th class="right">Hours this ' + C.turn() + '</th></tr>' + subs + '</table></div>' +
+      tip('Rush builds take 30% fewer hours but hit reliability harder, add wear and slip more often; Thorough builds take 35% more hours, barely touch reliability, slip less and add +1 to the stat. Projects can run into setbacks that add rework: experience with the concept, mechanical skill, mentors and CAD make them rarer. The drivetrain can be started in the offseason, before the game is known; everything else waits for kickoff. Advanced concepts need a skill from the Skills page first. Changing a concept halves that subsystem\'s level. Experience with a concept carries into future seasons and makes it quicker to build.') + '</div>' +
       '<div class="card c8"><h3>Other work</h3><div class="scroll"><table>' + acts + studyRow + '</table></div></div>' +
       '<div class="card c4"><h3>Readiness</h3>' + stat('Reliability', st.robot.rel, relCls(st.robot.rel)) + stat('Wear', C.avgWear(), C.avgWear() >= 50 ? 'r' : C.avgWear() >= 25 ? 'w' : 'g') + stat('Practice', st.practice, 'b') + stat('Portfolio', st.awards.portfolio, 'g') + stat('Outreach', st.awards.outreach, 'g') +
       (C.wearRelLoss() ? '<p class="warn" style="margin:8px 0 0">Wear is costing ' + C.wearRelLoss() + ' reliability at events.</p>' : '') + tip('Every match and hour of driving wears the robot; Maintenance rebuilds it and an upgrade replaces half the wear on that subsystem. Unreliable robots jam, brown out or drop off the field entirely. Judges read the portfolio and outreach record for awards.') + '</div></div>';
   }
 
+  /** A second copy of this season's robot, for drivers and testing. */
+  function pbotCard() {
+    const st = G.state;
+    if (!st.kickoff) return '';
+    const b = C.pbot(), why = C.pbotLocked(), n = st.alloc.pbot || 0;
+    let proj;
+    if (b.built) proj = '<span class="tag a">Built</span> <span class="muted">+' + Math.round(D.PBOT.practice * 100) + '% driver practice, +' + Math.round(D.PBOT.test * 100) + '% testing, and practice no longer wears the competition robot.</span>';
+    else if (b.active) { const need = C.pbotWork(), eta = n ? Math.ceil((need - b.progress) / (n * C.eff('pbot'))) : 0; proj = bar(b.progress / need * 100) + '<div class="muted">' + Math.floor(b.progress) + ' / ' + need + ' h' + (n ? ' · about ' + eta + ' wk' : ' · no hours assigned') + '</div>'; }
+    else proj = btn('Build it · ' + U.money(C.pbotCost()), 'pbot', '', { off: !!why, title: why, cls: why ? '' : 'primary' }) + '<div class="muted">' + (why || C.pbotWork() + ' h project') + '</div>';
+    return '<div class="card c12"><h3><i class="dot" style="background:' + ACT_COLORS.pbot + '"></i>Practice robot</h3><div class="scroll"><table><tr><td style="width:40%" class="muted">A second copy of this season\'s robot. Drivers practise on it and testing runs on it, so the competition robot stays fresh for events. It costs half the parts on the robot so far, and it is stripped for parts at the end of the season.</td><td style="min-width:170px">' + proj + '</td><td class="right">' + (b.active ? stepper('pbot') : '') + '</td></tr></table></div></div>';
+  }
   /** This season's starter bot kit, while there are unbuilt subsystems for it to fill in. */
   function starterCard() {
     const st = G.state;
@@ -825,6 +838,9 @@
     workPace(v) { C.setPace(v); },
     morale(v) { C.boostMorale(v); },
     offbot() { C.startOffBot(); },
+    pbot() { C.startPbot(); },
+    effort(v) { const [id, k] = v.split(':'); C.setEffort(id, k); },
+    buildStyle(v) { G.state.buildStyle = v; },
     buyShort() { C.buyShortfall(); },
     bteam() { C.startBTeam(); },
     closeBteam() { if (confirm('Fold the B team into the main team? Its students stop competing separately.')) C.closeBTeam(); },

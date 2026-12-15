@@ -226,6 +226,25 @@
     circuit: { defense: 1.0, feed: 1.2, meta: 'score', note: 'Cells are far from the grid. Feeding helps a slow partner, but two good scorers win.' },
   };
   D.GAMES.forEach((g) => Object.assign(g, D.STRATEGY[g.id] || { defense: 1, feed: 1, meta: 'score' }));
+  /* ---- Build style per upgrade project. hours: share of the standard hours; rel: how
+     hard the finished upgrade knocks reliability; slip: chance of a setback; wear: added
+     to the subsystem on finishing; polish: permanent stat points on finishing. ---- */
+  D.EFFORT = {
+    rush: { name: 'Rush', hours: 0.7, rel: 1.8, slip: 1.6, wear: 10, polish: 0, desc: '30% fewer hours, but a bigger reliability hit, more setbacks and some wear' },
+    std: { name: 'Standard', hours: 1, rel: 1, slip: 1, wear: 0, polish: 0, desc: 'The standard build' },
+    thorough: { name: 'Thorough', hours: 1.35, rel: 0.4, slip: 0.5, wear: 0, polish: 1, desc: '35% more hours: a small reliability hit, fewer setbacks and +1 to the stat' },
+  };
+  /* Setbacks during a build: chance per turn of work, before experience; size as a share of the project. */
+  D.SLIP = { chance: 0.14, min: 0.2, max: 0.45 };
+  D.SLIP_TEXT = {
+    drive: ['A gearbox plate cracked under load and has to be remade', 'The wheels arrived with the wrong bore', 'The chassis came out out of square'],
+    intake: ['The intake jams on half the game pieces and needs a redesign', 'A roller shaft bent on the first test', 'The servo mount was printed in the wrong orientation'],
+    scorer: ['The slides rack and bind at full extension', 'The CAD didn\'t match the parts that arrived', 'A pivot cracked the first time it lifted a full load'],
+    endgame: ['The hook geometry doesn\'t clear the bar', 'The winch line snapped in testing', 'The mechanism is over the size limit and has to be redesigned'],
+    software: ['A refactor broke autonomous and nobody committed the old version', 'The odometry drifts and the cause takes a week to find', 'A library update changed every motor direction'],
+  };
+  /* Practice robot: a second copy of this season's robot for driving and testing. */
+  D.PBOT = { partShare: 0.5, hoursBase: 25, hoursPerLevel: 3, minBuilt: 3, practice: 0.25, test: 0.1 };
   D.ROLE_NAMES = { score: 'Score', defend: 'Play defense', feed: 'Feed partner' };
 
   /* ---- Robot subsystems and the design concepts available for each ---- */

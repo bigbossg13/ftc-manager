@@ -167,7 +167,7 @@
   };
   C.stat = function (subId) {
     const s = G.state.robot.subs[subId], c = C.concept(subId);
-    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + C.skillStat(subId));
+    return s.level === 0 ? 12 : Math.min(100, c.base + c.per * s.level + perk(subId, 'stat') + C.skillStat(subId) + (s.polish || 0));
   };
   /* ---------- Parts ---------- */
   /** Parts the next level of a subsystem needs. */
@@ -246,7 +246,8 @@
     const s = G.state.robot.subs[subId];
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
     const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad') + (subId === 'scorer' && C.launcherGame() ? 0.15 * C.power('feeder') : 0);
-    return Math.max(1, Math.round(C.baseHours(subId) * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0)) * (G.state.openAlliance ? 1 - D.OPEN_ALLIANCE.work : 1)));
+    const effort = (D.EFFORT[s.effort] || D.EFFORT.std).hours;
+    return Math.max(1, Math.round(C.baseHours(subId) * effort * (1 - 0.04 * know) * (1 - perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0)) * (G.state.openAlliance ? 1 - D.OPEN_ALLIANCE.work : 1)) + (s.slip || 0));
   };
   C.canUpgrade = function (subId) {
     const st = G.state, s = st.robot.subs[subId];
@@ -261,7 +262,47 @@
     const st = G.state, s = st.robot.subs[subId], need = C.recipe(subId), short = C.missing(subId);
     Object.keys(short).forEach((id) => C.buyPart(id, short[id]));
     Object.keys(need).forEach((id) => { st.inventory[id] -= need[id]; st.robot.used[id] = (st.robot.used[id] || 0) + need[id]; });
-    s.active = true; s.progress = 0;
+    s.active = true; s.progress = 0; s.slip = 0; s.effort = st.buildStyle || 'std';
+    return true;
+  };
+  /** Change how carefully a project is being built. Progress so far counts toward the new total. */
+  C.setEffort = function (subId, effort) { const s = G.state.robot.subs[subId]; if (s && D.EFFORT[effort]) s.effort = effort; };
+  /** Chance a project in progress hits a setback this turn: experience with the concept,
+      mechanical skill and mentors make it rarer; rushing makes it likelier. */
+  C.slipChance = function (subId) {
+    const st = G.state, s = st.robot.subs[subId], k = D.sub(subId).skill;
+    const know = Math.min(7, st.knowledge[subId + ':' + s.concept] || 0);
+    const exp = U.clamp(0.06 * know + C.mentorBonus(k) + C.skillAvg(k) / 250 + 0.1 * C.power('cad'), 0, 0.8);
+    return D.SLIP.chance * (D.EFFORT[s.effort] || D.EFFORT.std).slip * (1 - exp);
+  };
+  function maybeSlip(subId) {
+    const st = G.state, s = st.robot.subs[subId];
+    if (G.rand() >= C.slipChance(subId)) return;
+    const add = Math.max(2, Math.round(C.baseHours(subId) * (D.SLIP.min + G.rand() * (D.SLIP.max - D.SLIP.min))));
+    s.slip = (s.slip || 0) + add;
+    const why = U.pick(D.SLIP_TEXT[subId] || ['The build ran into trouble']);
+    C.news('Setback on the ' + D.sub(subId).name.toLowerCase() + ': ' + why.charAt(0).toLowerCase() + why.slice(1) + '. +' + add + ' h of rework.');
+  }
+
+  /* ---------- Practice robot ---------- */
+  C.pbot = () => { const st = G.state; if (!st.pbot || st.pbot.season !== st.season) st.pbot = { season: st.season, active: false, built: false, progress: 0 }; return st.pbot; };
+  C.pbotBuilt = () => !!(G.state.pbot && G.state.pbot.season === G.state.season && G.state.pbot.built);
+  C.pbotCost = () => Math.round(D.PBOT.partShare * Object.keys(G.state.robot.used || {}).reduce((a, id) => a + G.state.robot.used[id] * D.part(id).price, 0) / 10) * 10;
+  C.pbotWork = () => D.PBOT.hoursBase + D.PBOT.hoursPerLevel * D.SUBS.reduce((a, x) => a + G.state.robot.subs[x.id].level, 0);
+  C.pbotLocked = function () {
+    const st = G.state, b = C.pbot();
+    if (b.built) return 'Built';
+    if (b.active) return 'In progress';
+    if (!st.kickoff) return 'After kickoff';
+    if (D.SUBS.filter((x) => st.robot.subs[x.id].level > 0).length < D.PBOT.minBuilt) return 'Build ' + D.PBOT.minBuilt + ' subsystems first';
+    if (st.team.money < C.pbotCost()) return 'Not enough money';
+    return '';
+  };
+  C.startPbot = function () {
+    if (C.pbotLocked()) return false;
+    C.pay(C.pbotCost());
+    const b = C.pbot(); b.active = true; b.progress = 0;
+    C.setAlloc('pbot', Math.min(Math.ceil(C.pbotWork() / C.eff('pbot')), C.hours() - C.used()));
     return true;
   };
   /* ---------- Skill tree ---------- */
@@ -511,6 +552,7 @@
     if (C.summerOf(id)) return !C.inPre() ? 'Offseason only' : !(G.state.summer[C.summerOf(id).id] || {}).active ? 'Start the project first' : '';
     if (id === 'maintain') return !builtSubs().length ? 'Nothing built yet' : !C.avgWear() && !Object.values(C.wearMap()).some((v) => v > 0.5) ? 'No wear to fix' : '';
     if (id === 'offbot') return !C.inPre() ? 'Offseason only' : !C.offBot().active ? 'Start a stage first' : '';
+    if (id === 'pbot') return !C.pbot().active ? 'Start it first' : '';
     return '';
   };
   /* ---------- Summer projects ---------- */
@@ -773,7 +815,7 @@
     const st = G.state;
     Object.keys(st.alloc).forEach((id) => {
       // Drop anything this version does not know (plans from older saves).
-      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id) && id !== 'offbot' && !C.summerOf(id)) delete st.alloc[id];
+      if (!st.robot.subs[id] && !D.ACTS.some((a) => a.id === id) && !C.skillOf(id) && id !== 'offbot' && id !== 'pbot' && !C.summerOf(id)) delete st.alloc[id];
       else if (C.locked(id)) st.alloc[id] = 0;
     });
     let over = C.used() - C.hours();
@@ -786,12 +828,12 @@
   C.mentorBonus = (k) => G.state.mentors.filter((m) => m.area === k).reduce((a, m) => a + 0.06 * m.skill, 0);
   C.mentorSlots = () => 3 + (G.state.facilities.space ? 1 : 0);
   const FAC = {
-    offbot: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, drive: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, intake: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, scorer: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, endgame: { printer: 0.1, cnc: 0.15, lathe: 0.1 },
+    offbot: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, pbot: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, drive: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, intake: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, scorer: { printer: 0.1, cnc: 0.15, lathe: 0.1 }, endgame: { printer: 0.1, cnc: 0.15, lathe: 0.1 },
     software: { sensors: 0.2, laptops: 0.1 }, maintain: { bench: 0.15, lathe: 0.1 }, test: { field: 0.3, bench: 0.2 }, practice: { field: 0.3, practicebot: 0.2 }, portfolio: { laptops: 0.1, camera: 0.1 },
     outreach: { pit: 0.15, camera: 0.1 }, fundraise: { pit: 0.15 }, training: {},
   };
   /** Equipment bonus for a job, as a fraction (0.25 = +25%). */
-  C.facBonus = (id) => Object.keys(FAC[id] || {}).reduce((a, f) => a + (G.state.facilities[f] ? FAC[id][f] : 0), 0) + (C.kitActive() ? D.FIELD_KITS[G.state.fieldKit.type].bonus[id] || 0 : 0);
+  C.facBonus = (id) => Object.keys(FAC[id] || {}).reduce((a, f) => a + (G.state.facilities[f] ? FAC[id][f] : 0), 0) + (C.kitActive() ? D.FIELD_KITS[G.state.fieldKit.type].bonus[id] || 0 : 0) + (C.pbotBuilt() ? D.PBOT[id] || 0 : 0);
 
   /* ---------- Season field kit ---------- */
   /** True once this season's game elements are in the workshop. */
@@ -817,7 +859,7 @@
     C.news(pre ? D.FIELD_KITS[type].name + ' preordered. It ships at kickoff.' : D.FIELD_KITS[type].name + ' ordered. It arrives in week ' + st.fieldKit.arrives + '.');
     return true;
   };
-  C.actSkill = (id) => (id === 'offbot' ? 'mech' : C.summerOf(id) ? C.summerOf(id).skill : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
+  C.actSkill = (id) => (id === 'offbot' || id === 'pbot' ? 'mech' : C.summerOf(id) ? C.summerOf(id).skill : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
     const st = G.state, k = C.actSkill(id);
@@ -851,12 +893,16 @@
       else for (let i = 0; i < Math.round(n / 6); i++) grow(C.actSkill(id), 0.25);
       if (sub) {
         sub.progress += p;
+        if (sub.progress < C.levelWork(id)) maybeSlip(id);
         if (sub.progress >= C.levelWork(id)) {
           const c = C.concept(id), key = id + ':' + sub.concept;
-          sub.level++; sub.progress = 0; sub.active = false; st.alloc[id] = 0;
+          const ef = D.EFFORT[sub.effort] || D.EFFORT.std;
+          sub.level++; sub.progress = 0; sub.active = false; sub.slip = 0; st.alloc[id] = 0;
+          if (ef.polish) sub.polish = (sub.polish || 0) + ef.polish;
           C.wearMap()[id] = (C.wearMap()[id] || 0) * 0.5; // the upgrade replaces a lot of worn parts
           if (st.kickoff) st.robot.lastUpgrade = st.week;
-          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * Math.max(0.1, 1 - 0.4 * C.power('fab') - 0.2 * C.power('power')));
+          st.robot.rel = Math.max(20, st.robot.rel - (c.rel + 3) * ef.rel * Math.max(0.1, 1 - 0.4 * C.power('fab') - 0.2 * C.power('power')));
+          if (ef.wear) C.wearMap()[id] = (C.wearMap()[id] || 0) + ef.wear;
           st.practice = Math.max(0, st.practice - 2);
           st.knowledge[key] = Math.max(st.knowledge[key] || 0, sub.level);
           C.news(D.sub(id).name + ' upgraded to level ' + sub.level + ' (' + C.conceptName(id) + ').');
@@ -879,6 +925,10 @@
         const P = C.summerOf(id), s = st.summer[P.id];
         s.progress += p;
         if (s.progress >= P.hours) { s.active = false; s.done = true; s.progress = P.hours; st.alloc[id] = 0; finishSummer(P); }
+      } else if (id === 'pbot') {
+        const b = C.pbot();
+        b.progress += p;
+        if (b.progress >= C.pbotWork()) { b.built = true; b.active = false; st.alloc[id] = 0; C.news('The practice robot is finished: drivers practise on it and testing runs on it, so the competition robot stays fresh.'); }
       } else if (id === 'offbot') {
         const b = C.offBot();
         b.progress += p;
@@ -887,7 +937,7 @@
           C.news('Offseason robot stage ' + b.stage + ' is finished: it\'s ready for ' + D.game(C.offGame()).name + ' events.');
         }
       } else if (id === 'test') st.robot.rel = Math.min(C.has('checklists') ? 99 : 96, st.robot.rel + p * C.RATE.test);
-      else if (id === 'practice') { st.practice = Math.min(100, st.practice + p * C.RATE.practice); C.addWear(p * D.WEAR.practice); }
+      else if (id === 'practice') { st.practice = Math.min(100, st.practice + p * C.RATE.practice); if (!C.pbotBuilt()) C.addWear(p * D.WEAR.practice); }
       else if (id === 'maintain') maintain(p * C.RATE.maintain);
       else if (id === 'portfolio') st.awards.portfolio = Math.min(100, st.awards.portfolio + p * C.RATE.portfolio);
       else if (id === 'outreach') {
@@ -1006,7 +1056,7 @@
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active) || (C.summerOf(id) && (st.summer[C.summerOf(id).id] || {}).active))) carried[id] = st.alloc[id];
+      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active) || (id === 'pbot' && C.pbot().active) || (C.summerOf(id) && (st.summer[C.summerOf(id).id] || {}).active))) carried[id] = st.alloc[id];
     });
     st.alloc = carried;
     const hoursBefore = C.hours();
@@ -1057,8 +1107,8 @@
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : C.summerOf(id) ? C.summerOf(id).hours - ((st.summer[C.summerOf(id).id] || {}).progress || 0) : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
-      st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.ceil(left / C.eff(id)));
+      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : id === 'pbot' ? C.pbotWork() - C.pbot().progress : C.summerOf(id) ? C.summerOf(id).hours - ((st.summer[C.summerOf(id).id] || {}).progress || 0) : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
+      st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.max(1, Math.ceil(left / C.eff(id))));
     });
     C.sanitizeAlloc();
     return out;

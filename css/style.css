@@ -151,6 +151,8 @@ input.hrs { width: 58px; text-align: right; padding: 5px 6px; font-variant-numer
 .node.cur { border-color: var(--accent); } .node.cur.child { border-left-color: var(--accent); }
 .node.lock { opacity: .6; }
 .node .bar { margin-top: 4px; }
+.effort { margin-top: 6px; }
+.effort .seg button { padding: 3px 8px; font-size: 12px; }
 .help h2 { margin-top: 18px; } .help li { margin: 4px 0; }
 footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(--muted); font-size: 12px; }
 .node.part { border-color: #46c37b88; }
