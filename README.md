@@ -14,6 +14,7 @@ The game autosaves to the browser's local storage.
 
 - **Five-season career** through POWERPLAY, CENTERSTAGE, INTO THE DEEP, DECODE and BIOBUZZ. Or play any one game, including five simulated ones, as a **single season** graded S to D. Students graduate, recruits arrive, sponsors renew or leave, rival programs rise and fall.
 - **A new game every season**, revealed at kickoff, each with different scoring, field layouts and endgames, so the best robot changes from year to year.
+- **Play as your real team.** Enter your FTC team number on the new-career screen and the game looks the team up on [FTCScout](https://ftcscout.org): it fills in the real name and number, picks the matching home region, and builds a starting situation from the team's record (years since its rookie season, season OPR rank, event wins and judged awards). Stronger, older and more decorated teams start with more money, reputation, skilled students, workshop gear and known skills. Everything can still be changed before you start, and the game needs no network otherwise.
 - **Pick your home region.** Ten regions, each with its own format (qualifiers, or league play: three league meets with carried-over standings, then a League Tournament), field strength, travel costs, sponsor money and number of Worlds spots. The regional championship is named after your region. Field strength and Worlds spots loosely follow each region's real-world reputation and size (Romania and Texas are the toughest fields, Australia and the Netherlands the gentlest); formats and numbers are simplified.
 - **A year in two speeds.** The offseason (May to August) is played a month at a time; from kickoff in September you plan week by week.
 - **Parts & Shop.** One page shows the parts you have, what the next upgrades need, and the shop, with a button to buy whatever is missing. Upgrades are built from parts. Parts are cheaper in the offseason. Once the season starts the shop can sell out of a part or two for a week (motors, servos, sensors and wheels most often, most of all right after kickoff), but upgrades never stall: whatever the shop is out of comes from a second vendor at a 60% premium, so stocking up over the summer saves money; leftovers carry over and half of last year's robot is salvaged.
@@ -68,6 +69,7 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 | `js/advice.js` | The build lead's in-season recommendations |
 | `js/career.js` | Team state, weekly work, finances, season rollover |
 | `js/matchview.js` | Live match canvas |
+| `js/realteam.js` | Looks up a real team on FTCScout and builds its starting situation |
 | `js/ui.js` | All screens |
 | `tools/smoke.js` | Headless autoplay for crash and balance checks |
 
@@ -78,6 +80,8 @@ node tools/smoke.js 5 6 league
 ```
 
 plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage. Add a starting situation and a region to test one, e.g. `node tools/smoke.js 5 3 qual normal romania`. A region sets the format itself.
+
+`node tools/check-realteam.js` checks the real-team starting situations and starts a career from each.
 
 ## Ideas for later
 
