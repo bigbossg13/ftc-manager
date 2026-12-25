@@ -214,7 +214,10 @@
   const chance = (a, b) => 1 / (1 + Math.exp(-5 * (a - b) / Math.max(1, (a + b) / 2)));
   /** The player's chance of winning a match, 0 to 1, as the scouts see it. */
   E.winChance = function (ev, m) {
-    const v = expected(ev), sum = (al) => al.reduce((a, id) => a + (v[id] || U.avg(Object.values(v))), 0), p = chance(sum(m.red), sum(m.blue));
+    const v = expected(ev);
+    // A robot that failed inspection scores nothing in the matches it misses.
+    if (m.kind === 'qual' && ev.noShow > 0 && ev.schedule.slice(ev.mi).filter(E.hasPlayer).indexOf(m) < ev.noShow) v.P = 0;
+    const sum = (al) => al.reduce((a, id) => a + (v[id] || U.avg(Object.values(v))), 0), p = chance(sum(m.red), sum(m.blue));
     return m.red.includes('P') ? p : 1 - p;
   };
   /** Where everyone should finish qualification: the points they have plus what their remaining matches should bring. */
@@ -322,6 +325,7 @@
     const P = G.state.awards;
     // An alum on the panel sits out your interview, but the judges know your story.
     const val = (id, k) => { const t = E.team(ev, id); return t.isPlayer ? Math.min(100, P[k === 'port' ? 'portfolio' : 'outreach'] + (ev.alumJudge ? 4 : 0)) : t[k]; };
+    const talk = G.Career.judgeBonus(ev), room = (id) => (E.team(ev, id).isPlayer ? talk : 0); // how the interview went
     const robot = (id) => { const p = E.team(ev, id).isPlayer ? G.Career.playerPerf() : E.team(ev, id).perf;
         return (p.speed + p.intake + p.scorer + p.endgame + p.auto + p.rel) / 6; };
     // Awards are judged across the whole event: at Worlds, every division (manual T702).
@@ -335,10 +339,10 @@
     };
     ev.awards = [];
     const judged = ev.type !== 'offseason'; // offseason events are robot-only
-    if (judged) give('Inspire Award', (id, f) => 0.36 * val(id, 'port') + 0.34 * val(id, 'out') + 30 * (1 - f));
-    if (judged) give('Think Award', (id) => val(id, 'port'));
-    if (judged) give('Connect Award', (id) => val(id, 'out'));
-    if (judged) give('Design Award', (id) => robot(id));
+    if (judged) give('Inspire Award', (id, f) => 0.36 * val(id, 'port') + 0.34 * val(id, 'out') + 30 * (1 - f) + room(id));
+    if (judged) give('Think Award', (id) => val(id, 'port') + room(id));
+    if (judged) give('Connect Award', (id) => val(id, 'out') + room(id));
+    if (judged) give('Design Award', (id) => robot(id) + room(id));
     // Compass Award: recognises an adult mentor, so it does not use up a team award.
     // If the students secretly nominated the head coach (you), their video goes in instead.
     const nominee = G.state.mentors.find((x) => x.name === G.state.compass);

@@ -38,14 +38,14 @@
   C.playerPerf = function () {
     const st = G.state;
     // Offseason events are played with the offseason robot and this year's drive team.
-    const pit = st.event ? C.pitBonus() : 0;
+    const pit = st.event ? C.pitBonus() + C.prepFx('rel') : 0;
     const hotel = st.event && st.event.type === 'worlds' ? C.hotelFx().driver : 0;
     if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf();
-        return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill(), fouls: C.foulRate() }); }
+        return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), auto: Math.min(100, b.auto + C.prepFx('auto')), driver: Math.min(100, C.driverSkill() + C.prepFx('driver')), fouls: C.foulRate() }); }
     const w = (id) => Math.max(12, C.stat(id) - C.wearStatLoss(id));
     return { speed: w('drive'), intake: w('intake'), scorer: w('scorer'), endgame: w('endgame'),
-      auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit +
-          (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100), fouls: C.foulRate() };
+      auto: Math.min(100, w('software') + C.prepFx('auto')), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit +
+          (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel + C.prepFx('driver'), 5, 100), fouls: C.foulRate() };
   };
 
   /* ---------- Parts and the shop ---------- */
@@ -163,7 +163,7 @@
     const st = G.state, s = st.robot.subs[subId];
     if (G.rand() >= C.slipChance(subId)) return;
     const add = Math.max(2, Math.round(C.baseHours(subId) * (D.SLIP.min + G.rand() * (D.SLIP.max - D.SLIP.min))));
-    s.slip = (s.slip || 0) + add;
+    s.slip = (s.slip || 0) + add; st.flags.slipped = true;
     const why = U.pick(D.SLIP_TEXT[subId] || ['The build ran into trouble']);
     C.news('Setback on the ' + D.sub(subId).name.toLowerCase() + ': ' + why.charAt(0).toLowerCase() + why.slice(1) + '. +' + add + ' h of rework.');
   }

@@ -149,8 +149,13 @@
       V.start(UI.live.m, () => { UI.liveDone = true; UI.render(); });
       return false;
     },
+    practice(v) { C.practiceBlock(v); },
+    presenter(v) { C.togglePresenter(v); },
+    startInterview() { C.startInterview(); },
+    answer(v) { C.answer(+v); },
     simQuals() {
       const ev = G.state.event;
+      if (C.interviewOpen() && !confirm('Nobody has been to the judging interview yet, and you may not get another chance. Simulate anyway?')) return false;
       let need = UI.need, played = 0;
       while (need && need.need === 'match' && need.match.kind === 'qual') {
         const m = E.build(ev, need.match, G.state.plan);

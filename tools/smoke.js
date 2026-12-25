@@ -49,6 +49,8 @@ function botWeek() {
 
 function playEvent() {
   const ev = G.state.event;
+  while (C.practiceOpen()) C.practiceBlock(D.PRACTICE[Math.floor(G.rand() * 4)].id);
+  if (C.startInterview()) { while (ev.interview.score == null) C.answer(Math.floor(G.rand() * 3)); bump('interview ' + Math.floor(ev.interview.score / 10) * 10 + '+'); }
   for (;;) {
     const r = G.Event.advance(ev);
     if (r.need === 'done') break;

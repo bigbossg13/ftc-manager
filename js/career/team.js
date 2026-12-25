@@ -131,7 +131,7 @@
     return true;
   };
   /** Scouting accuracy, 0-100: more scouts and the Match Scouting skill see more clearly. */
-  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting') + C.pitFx().scout + C.crewTrait('scout'), 0, 100);
+  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting') + C.pitFx().scout + C.crewTrait('scout') + C.prepFx('scout'), 0, 100);
   /** Reliability gained at an event from students keeping the robot running. */
   C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0) + C.pitFx().rel + C.crewTrait('pit');
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);

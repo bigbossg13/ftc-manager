@@ -192,6 +192,7 @@
     const ranks = order.map((id, i) => { const t = E.team(ev, id), s = ev.stats[id]; return '<tr class="' + (t.isPlayer ? 'me' : '') +
           '"><td class="num">' + (i + 1) + '</td><td>' + tname(t) + '</td><td class="num">' + s.w + '-' + s.l + '-' + s.t + '</td><td class="num">' +
           s.rp + '</td><td class="num">' + (s.n ? E.avg(ev, id).toFixed(0) : '-') + '</td></tr>'; }).join('');
+    const prep = shared.prepCards(ev);
     let bracket = '';
     if (ev.alliances) {
       bracket = '<div class="card" style="margin-bottom:14px"><h3>Playoffs</h3>' +
@@ -207,9 +208,9 @@
         tip('Double elimination: an alliance is out after its second loss. The finals go on until one finalist has lost twice, so the upper-bracket winner can afford one loss there.') +
         (E.others(ev).length ? daVinci(ev) : '') + '</div>';
     }
-    return '<div class="grid"><div class="card c8"><div class="muted">' + ev.name +
+    return '<div class="grid"><div class="c8">' + (UI.live || UI.result || ev.crewLocked ? '' : prep) + '<div class="card" style="margin-bottom:14px"><div class="muted">' + ev.name +
       (ev.division ? ' · ' + ev.division + ' Division (' + ev.teams.length + ' of ' +
-        E.others(ev).reduce((n, o) => n + o.teams.length, ev.teams.length) + ' teams)' : ' · ' + ev.teams.length + ' teams') + '</div>' + eventMain(ev) + '</div>' +
+        E.others(ev).reduce((n, o) => n + o.teams.length, ev.teams.length) + ' teams)' : ' · ' + ev.teams.length + ' teams') + '</div>' + eventMain(ev) + '</div>' + (!UI.live && !UI.result && ev.crewLocked ? prep : '') + '</div>' +
       '<div class="c4">' + bracket + crewCard(ev) + shared.forecastCard(ev) +
       '<div class="card" style="margin-bottom:14px"><h3>Rankings</h3><div style="max-height:380px;overflow:auto"><table><tr><th>#</th><th>Team</th><th>W-L-T</th><th>RP</th><th>Avg</th></tr>' +
       ranks + '</table></div></div>' +

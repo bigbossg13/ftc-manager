@@ -126,6 +126,7 @@
     _.alumJudge(st, st.event);
     _.alumRivals(st.event);
     _.greetRivals(st.event);
+    _.openPractice(st.event);
     if (cal.type === 'regional' || cal.type === 'worlds') st.event.coachCompass = coachNominated();
     C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) +
       (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
@@ -206,6 +207,7 @@
       entries.push({ id: 'P', num: st.team.number, name: st.team.name, isPlayer: true });
       st.event = G.Event.create('offseason', info.name, U.shuffle(entries));
       Object.assign(st.event, { scouts: C.scouts(), game: C.offGame(), offId: o.id, premier: true });
+      _.openPractice(st.event);
       st.hoursMod = -st.students.length * 6; // the trip takes most of a week
       C.sanitizeAlloc();
       C.news('Arrived in ' + info.place + ' for the ' + info.name + ', with last season\'s robot (' + D.game(C.offGame()).name + ') and ' +
@@ -220,6 +222,7 @@
     st.event.scouts = C.scouts();
     st.event.game = C.offGame();
     st.event.offId = o.id;
+    _.openPractice(st.event);
     st.hoursMod = -st.students.length * 4; // a weekend away
     C.sanitizeAlloc();
     C.news('Arrived at the ' + info.name + ' with the offseason robot (' + D.game(C.offGame()).name + ').');
