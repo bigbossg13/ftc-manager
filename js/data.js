@@ -287,7 +287,8 @@
     ach('flagship', 'Flagship', 'Reach the flagship program tier.'),
     ach('career', 'The long haul', 'Finish a five-season career.'),
   ];
-  D.ROLE_NAMES = { score: 'Score', defend: 'Play defense', feed: 'Feed partner' };
+  /* Match roles (drive team roles are C.ROLES in career.js). */
+  D.MATCH_ROLES = { score: 'Score', defend: 'Play defense', feed: 'Feed partner' };
 
   /* ---- Robot subsystems and the design concepts available for each ---- */
   const c = (id, name, desc, base, per, max, cost, work, rel) => ({ id, name, desc, base, per, max, cost, work, rel });

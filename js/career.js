@@ -640,7 +640,7 @@
     return true;
   };
   function finishSummer(P) {
-    const st = G.state, fx = C.summerFx(P);
+    const fx = C.summerFx(P);
     applyFx(fx, {});
     C.news('Summer project finished: ' + P.name + ' (' + C.fxText(fx) + ').');
   }
@@ -943,7 +943,7 @@
   C.actSkill = (id) => (id === 'offbot' || id === 'pbot' ? 'mech' : C.summerOf(id) ? C.summerOf(id).skill : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
-    const st = G.state, k = C.actSkill(id);
+    const k = C.actSkill(id);
     const fac = C.facBonus(id);
     const skill = k ? C.skillAvg(k) : 50;
     const boost = D.SKILL_EFF[id] ? D.SKILL_EFF[id][1] * C.power(D.SKILL_EFF[id][0]) : 0;

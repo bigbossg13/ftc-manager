@@ -1,0 +1,15 @@
+{
+  "name": "ftc-manager",
+  "version": "0.33.0",
+  "private": true,
+  "description": "A lightweight management game about running a FIRST Tech Challenge style robotics team. Open index.html to play.",
+  "scripts": {
+    "lint": "eslint js tools",
+    "check": "node tools/check-actions.js && node tools/check-realteam.js && node tools/smoke.js 2 3 qual && node tools/smoke.js 1 3 league",
+    "test": "npm run lint && npm run check"
+  },
+  "devDependencies": {
+    "eslint": "9.9.1",
+    "globals": "15.9.0"
+  }
+}

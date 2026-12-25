@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const U = G.U, D = G.Data, C = G.Career, E = G.Event, M = G.Match, V = G.MatchView;
-  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', format: 'qual', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 + Math.floor(Math.random() * 20000) });
+  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 + Math.floor(Math.random() * 20000) });
   const app = document.getElementById('app');
   const e = U.esc;
 
@@ -43,7 +43,6 @@
   }
   const tname = (t) => '<span class="tt" data-tip="' + e(teamTip(t)) + '"><b class="num">' + t.num + '</b> ' + e(t.name) + '</span>';
 
-  const gameOpt = (g) => '<option value="' + g.id + '"' + (UI.game === g.id ? ' selected' : '') + '>' + g.name + (g.year ? ' (' + C.yearLabel(g.year) + ')' : '') + '</option>';
 
   const gameCard = (g) => '<button class="gamecard ' + (UI.game === g.id ? 'on' : '') + '" data-a="game" data-v="' + g.id + '"><canvas data-game="' + g.id + '"></canvas><b>' + g.name + '</b><span class="muted">' + (g.year ? C.yearLabel(g.year) : 'Simulated') + '</span></button>';
 
@@ -141,7 +140,7 @@
   /** What needs a look before the turn ends, each with a button to the page that deals with it. */
   function attention() {
     const st = G.state, items = [], go = (label, tab) => btn(label, 'tab', tab, { cls: 'small' });
-    const pend = C.pending(), free = C.hours() - C.used(), next = C.nextEvent();
+    const free = C.hours() - C.used(), next = C.nextEvent();
     const stalled = D.SUBS.filter((s) => st.robot.subs[s.id].active && !st.alloc[s.id]).map((s) => s.name);
     if (C.inPre()) {
       if (C.offBot().active && !st.alloc.offbot) stalled.push('Offseason robot');
@@ -185,7 +184,7 @@
     let up;
     if (st.event) up = '<h2>You are at the ' + st.event.name + '</h2><p class="muted">Matches are waiting.</p>' + btn('Go to event', 'tab', 'event', { cls: 'primary big' });
     else if (next) {
-      const wk = next.week - st.week, free = C.hours() - C.used(), mo = D.MONTHS.length - st.month, pend = C.pending();
+      const wk = next.week - st.week, free = C.hours() - C.used(), mo = D.MONTHS.length - st.month;
       up = '<h2>' + (st.kickoff ? 'Next: ' + next.name : (st.month < 2 ? 'Offseason' : 'Preseason') + ' · ' + C.dateLabel()) + '</h2>' +
         '<p>' + (st.kickoff ? next.name + ' in <b>' + wk + '</b> week' + (wk === 1 ? '' : 's') + ' (entry ' + U.money(C.eventFee(next)) + ').' + (wk <= 2 ? ' Inspection risk: <b class="' + { High: 'bad', Medium: 'warn', Low: 'good' }[C.riskWord(C.inspectionRisk(next.week).p)] + '">' + C.riskWord(C.inspectionRisk(next.week).p) + '</b>.' : '')
           : 'Kickoff in <b>' + mo + '</b> month' + (mo === 1 ? '' : 's') + '.<span class="tip"> Each offseason turn is one month; once the game is revealed you plan week by week. Hours on projects and skills carry over from turn to turn until they finish; one-off jobs such as testing, practice and fundraising start each turn at zero.</span>') + '</p>' +
@@ -685,7 +684,7 @@
       st.partnerPlan = st.partnerPlan || { role: 'auto', focus: 'high', end: 'normal' };
       const captain = E.playerCaptain(m), partnerId = (side ? m.blue : m.red).find((id) => id !== 'P');
       const read = E.metaRead(ev), readWord = read >= 0.85 ? 'Every team has worked it out by now.' : read >= 0.4 ? 'Some teams are catching on.' : 'Few teams have worked it out yet.';
-      const roleRow = '<tr><td>Role</td><td>' + planSeg('role', [['score', 'Score'], ['defend', 'Play defense'], ['feed', 'Feed partner']]) +
+      const roleRow = '<tr><td>Role</td><td>' + planSeg('role', Object.keys(D.MATCH_ROLES).map((k) => [k, D.MATCH_ROLES[k]])) +
         '<div class="muted">' + { score: 'Cycle and score like normal.', defend: 'In teleop, sit where their best scorer is headed and get in its way. Costs your own points and draws contact fouls.', feed: 'In teleop, collect and hand pieces to your partner, who then skips its own trips to collect.' }[st.plan.role] + '</div>' +
         '<div class="muted"><b>Scouts\' read on ' + g.name + ':</b> ' + e(g.note || '') + ' ' + readWord + '</div></td></tr>';
       const partnerRow = captain ? '<tr><td>Partner orders</td><td>' + seg('partner', st.partnerPlan.role, [['auto', 'Their call'], ['score', 'Score'], ['defend', 'Defend'], ['feed', 'Feed you']]) +
@@ -889,7 +888,6 @@
     offseason(v) { C.enterOffseason(v); },
     mode(v) { UI.mode = v; },
     game(v) { UI.game = v; },
-    format(v) { UI.format = v; },
     region(v) { UI.region = v; },
     nominate(v) { C.nominate(+v); },
     perk(v) { C.buyPerk(v); },
@@ -908,7 +906,7 @@
     },
     new() {
       const real = UI.diff === 'real' && UI.real && UI.real.profile;
-      C.newGame({ name: UI.name.trim() || 'Robo Rookies', number: U.clamp(parseInt(UI.num, 10) || 12345, 1, 99999), difficulty: real ? 'normal' : UI.diff, profile: real ? UI.real.profile : null, mode: UI.mode, format: UI.format, region: UI.region, game: UI.game });
+      C.newGame({ name: UI.name.trim() || 'Robo Rookies', number: U.clamp(parseInt(UI.num, 10) || 12345, 1, 99999), difficulty: real ? 'normal' : UI.diff, profile: real ? UI.real.profile : null, mode: UI.mode, region: UI.region, game: UI.game });
       UI.tab = 'hq';
     },
     continue() { if (G.load()) UI.tab = G.state.event ? 'event' : 'hq'; },
