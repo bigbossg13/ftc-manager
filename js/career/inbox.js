@@ -12,7 +12,8 @@
   /** Put a fixed decision (one never rolled at random) on the desk now. */
   C.ask = function (tid) {
     const st = G.state;
-    st.inbox.unshift({ id: 'd' + st.season + '_' + tid + '_' + Math.floor(G.rand() * 1e6), t: tid, vars: pickVars(), scale: 1, done: false, date: C.dateLabel(), season: st.season });
+    st.inbox.unshift({ id: 'd' + st.season + '_' + tid + '_' +
+        Math.floor(G.rand() * 1e6), t: tid, vars: pickVars(), scale: 1, done: false, date: C.dateLabel(), season: st.season });
   };
   C.pending = () => G.state.inbox.filter((m) => !m.done).length;
   const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, k) => (vars && vars[k]) || '');
@@ -69,7 +70,9 @@
       const ok = D.INBOX.filter((t) => !st.recent.includes(t.id) && eligible(t, pre));
       if (!ok.length) break;
       const t = U.pick(ok);
-      st.inbox.unshift({ id: 'd' + st.season + '_' + Math.floor(G.rand() * 1e9), t: t.id, vars: pickVars(), scale: Math.round((0.7 + G.rand() * 0.65) * 100) / 100, done: false, date: C.dateLabel(), season: st.season });
+      st.inbox.unshift({ id: 'd' + st.season + '_' +
+          Math.floor(G.rand() * 1e9), t: t.id, vars: pickVars(), scale: Math.round((0.7 +
+              G.rand() * 0.65) * 100) / 100, done: false, date: C.dateLabel(), season: st.season });
       st.recent.push(t.id);
       if (st.recent.length > 14) st.recent.shift();
       if (t.need === 'decade') st.decadeDone = true; // once a career
@@ -95,7 +98,8 @@
     if (fx.money) out.push((fx.money > 0 ? '+' : '−') + U.money(Math.abs(fx.money)));
     [['rep', 'reputation'], ['morale', 'morale'], ['rel', 'reliability'], ['practice', 'practice'], ['portfolio', 'portfolio'], ['outreach', 'outreach']].forEach((x) => { if (fx[x[0]]) out.push(sign(fx[x[0]]) + ' ' + x[1]); });
     if (fx.train) out.push('students learn');
-    if (fx.work) out.push((Object.keys(fx.work).length === D.SUBS.length ? 'all robot' : Object.keys(fx.work).map((id) => D.sub(id).name).join(', ')) + ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
+    if (fx.work) out.push((Object.keys(fx.work).length === D.SUBS.length ? 'all robot' : Object.keys(fx.work).map((id) => D.sub(id).name).join(', ')) +
+        ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
     if (fx.skillUp) out.push('+' + fx.skillUp + ' skill for one student');
     if (fx.recruit) out.push('+' + fx.recruit + ' experienced student');
     if (fx.loseStudent) out.push('a student leaves');
@@ -116,11 +120,13 @@
     if (fx.work) { st.summerWork = st.summerWork || {}; Object.keys(fx.work).forEach((id) => { st.summerWork[id] = Math.max(st.summerWork[id] || 0, fx.work[id]); }); }
     for (let i = 0; i < (fx.train || 0); i++) _.grow(null, 1);
     if (fx.parts) Object.keys(fx.parts).forEach((id) => { st.inventory[id] = Math.max(0, (st.inventory[id] || 0) + fx.parts[id]); });
-    if (fx.skillUp) { const s = st.students.find((x) => x.name === vars.student) || U.pick(st.students), k = vars.skill || U.pick(_.SKILLS); if (s) s[k] = Math.min(100, s[k] + fx.skillUp); }
+    if (fx.skillUp) { const s = st.students.find((x) => x.name === vars.student) || U.pick(st.students), k = vars.skill || U.pick(_.SKILLS);
+        if (s) s[k] = Math.min(100, s[k] + fx.skillUp); }
     for (let i = 0; i < (fx.recruit || 0) && st.students.length < C.rosterCap(); i++) st.students.push(_.student(U.pick([10, 11]), 35, 62));
     if (fx.loseStudent) {
       const i = st.students.findIndex((x) => x.name === vars.student);
-      if (i >= 0) { const id = st.students[i].id; st.students.splice(i, 1); C.ROLES.forEach((r) => { if (st.driveTeam[r] === id) st.driveTeam[r] = null; }); C.autoDriveTeam(); }
+      if (i >= 0) { const id = st.students[i].id; st.students.splice(i, 1);
+          C.ROLES.forEach((r) => { if (st.driveTeam[r] === id) st.driveTeam[r] = null; }); C.autoDriveTeam(); }
     }
     if (fx.addMentor && st.mentors.length < C.mentorSlots()) {
       const skill = U.rint(2, 4), area = U.pick(Object.keys(D.MENTOR_AREAS)), name = _.personName();

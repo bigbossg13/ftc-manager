@@ -25,7 +25,8 @@
     if (D.PROGRAM[next] && !C.tierNeeds(next).length) {
       st.program.tier = next;
       C.news('The program is now a ' + D.PROGRAM[next].name + '. ' + D.PROGRAM[next].desc);
-      C.mail('School principal', 'The program moves up: ' + D.PROGRAM[next].name, D.PROGRAM[next].desc + ' The school will put ' + U.money(D.PROGRAM[next].funding) + ' toward each season, and the team can carry up to ' + D.PROGRAM[next].roster + ' students.');
+      C.mail('School principal', 'The program moves up: ' + D.PROGRAM[next].name, D.PROGRAM[next].desc + ' The school will put ' +
+        U.money(D.PROGRAM[next].funding) + ' toward each season, and the team can carry up to ' + D.PROGRAM[next].roster + ' students.');
       st.inbox[0].date = D.MONTHS[0]; // sent as the new season opens, before the calendar resets
     }
     const fund = C.tierInfo().funding;
@@ -50,7 +51,8 @@
     C.pay(D.BTEAM.start);
     st.bteam = { name: st.team.name + ' B', number: num, since: st.season, history: [] };
     C.sanitizeAlloc();
-    C.news('Team ' + num + ' ' + st.bteam.name + ' is registered: a second FTC team for newer students (' + U.money(D.BTEAM.start) + '). Your team coaches it every ' + C.turn() + '.');
+    C.news('Team ' + num + ' ' + st.bteam.name + ' is registered: a second FTC team for newer students (' + U.money(D.BTEAM.start) +
+      '). Your team coaches it every ' + C.turn() + '.');
     return true;
   };
   C.closeBTeam = function () {
@@ -70,7 +72,8 @@
     const b = st.bteam;
     const field = U.shuffle(st.world.teams).slice(0, 23).map((t) => t.rating * W_PROGRESS(st.week) + U.bell() * 8);
     const mine = C.bteamRating() + U.bell() * 8, rank = 1 + field.filter((v) => v > mine).length;
-    const roll = G.rand(), result = rank <= 2 ? (roll < 0.45 ? 'Winning Alliance' : roll < 0.8 ? 'Finalist' : '3rd place') : rank <= 6 ? (roll < 0.15 ? 'Winning Alliance' : roll < 0.4 ? 'Finalist' : '3rd place') : rank <= 10 && roll < 0.4 ? 'Semifinalist' : 'Not selected';
+    const roll = G.rand(), result = rank <= 2 ? (roll < 0.45 ? 'Winning Alliance' : roll < 0.8 ? 'Finalist' : '3rd place') : rank <= 6 ? (roll < 0.15 ? 'Winning Alliance' : roll < 0.4 ? 'Finalist' : '3rd place') : rank <= 10 &&
+      roll < 0.4 ? 'Semifinalist' : 'Not selected';
     b.history.push({ season: st.season, rank, result });
     C.rep(result === 'Winning Alliance' ? 2 : result === 'Not selected' ? 0 : 0.5);
     if (result === 'Winning Alliance') st.banners.push({ season: st.season, text: 'B team: Winning Alliance', sub: b.number + ' ' + b.name, bteam: true });
@@ -110,7 +113,8 @@
     // An alum takes over a rival team: they learned from the best.
     if (ready.length && G.rand() < 0.3) {
       const a = U.pick(ready), t = U.pick(st.world.teams.filter((x) => !x.coach && x.num !== 23511 && x.num !== 23383));
-      if (t) { t.coach = a.name; t.rating = Math.min(94, t.rating + 4); a.coaching = t.num; C.news('Alum ' + a.name + ' (class of ' + a.year + ') is now head coach of rival team ' + t.num + ' ' + t.name + '.'); }
+      if (t) { t.coach = a.name; t.rating = Math.min(94, t.rating + 4); a.coaching = t.num;
+          C.news('Alum ' + a.name + ' (class of ' + a.year + ') is now head coach of rival team ' + t.num + ' ' + t.name + '.'); }
     }
   }
   /** An alum who has been out a few years may turn up in the mentor market, at a discount. */
@@ -119,7 +123,8 @@
     if (!cand.length || G.rand() > 0.5) return;
     const a = U.pick(cand), area = { mech: 'mech', soft: 'soft', drive: 'drive', biz: 'biz' }[a.best], skill = U.clamp(Math.round(a.level / 18), 2, 5);
     const i = st.mentorPool.findIndex((m) => m.area === area);
-    const m = { id: _.newId('m'), name: a.name, alum: a.name, bg: 'Alum, class of ' + a.year, area, skill, minRep: 0, cost: Math.round((100 + skill * 110) * 0.4 / 10) * 10 };
+    const m = { id: _.newId('m'), name: a.name, alum: a.name, bg: 'Alum, class of ' +
+        a.year, area, skill, minRep: 0, cost: Math.round((100 + skill * 110) * 0.4 / 10) * 10 };
     if (i >= 0) st.mentorPool[i] = m; else st.mentorPool.push(m);
     if (announce) C.news(a.name + ', class of ' + a.year + ', wants to come back and mentor. Find them under Team → Mentors.');
   }
@@ -142,7 +147,8 @@
   }
   /** Rivals at this event coached by your alumni. */
   function alumRivals(ev) {
-    ev.teams.forEach((t) => { const w = G.state.world.teams.find((x) => x.id === t.id); if (w && w.coach) ev.feed.push('Your alum ' + w.coach + ' is here coaching team ' + w.num + ' ' + w.name + '.'); });
+    ev.teams.forEach((t) => { const w = G.state.world.teams.find((x) => x.id === t.id);
+        if (w && w.coach) ev.feed.push('Your alum ' + w.coach + ' is here coaching team ' + w.num + ' ' + w.name + '.'); });
   }
 
   /* ---------- FLL feeder teams ---------- */
@@ -162,7 +168,8 @@
     C.pay(D.FLL.start);
     st.fll.push({ name, since: st.season });
     C.sanitizeAlloc();
-    C.news('The program starts a FIRST LEGO League team, ' + name + ': ' + U.money(D.FLL.start) + ' for kits and registration. Students will coach it every ' + C.turn() + '.');
+    C.news('The program starts a FIRST LEGO League team, ' + name + ': ' + U.money(D.FLL.start) +
+      ' for kits and registration. Students will coach it every ' + C.turn() + '.');
     return true;
   };
   C.closeFll = function (i) {

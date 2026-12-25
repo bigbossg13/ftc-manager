@@ -15,12 +15,14 @@
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active) || (id === 'pbot' && C.pbot().active) || (C.summerOf(id) && (st.summer[C.summerOf(id).id] || {}).active))) carried[id] = st.alloc[id];
+      if (st.alloc[id] > 0 && ((sub && sub.active) || (skill && !C.maxed(skill.id)) || (id === 'offbot' && C.offBot().active) ||
+            (id === 'pbot' && C.pbot().active) || (C.summerOf(id) && (st.summer[C.summerOf(id).id] || {}).active))) carried[id] = st.alloc[id];
     });
     st.alloc = carried;
     const hoursBefore = C.hours();
     st.hoursMod = 0;
-    if (st.openAlliance) { C.rep(D.OPEN_ALLIANCE.rep * (C.inPre() ? 2 : 1)); st.awards.outreach = Math.min(100, st.awards.outreach + D.OPEN_ALLIANCE.outreach * (C.inPre() ? 2 : 1)); }
+    if (st.openAlliance) { C.rep(D.OPEN_ALLIANCE.rep * (C.inPre() ? 2 : 1));
+        st.awards.outreach = Math.min(100, st.awards.outreach + D.OPEN_ALLIANCE.outreach * (C.inPre() ? 2 : 1)); }
     const light = st.light && !C.inPre() ? D.LIGHT_WEEK.morale : 0;
     st.morale = U.clamp(st.morale + (st.overtime && !C.inPre() ? -5 : light + (st.morale < 75 ? 2 : 0)), 5, 100);
     st.pitched = false;
@@ -29,15 +31,20 @@
     if (C.inPre()) {
       st.month++;
       out = 'month';
-      if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are on the Parts & Shop page: ' + st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
-      if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered on the Parts & Shop page until kickoff: ' + U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) + ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
+      if (st.month === D.VENDOR_MONTH) C.mail('Vendors', 'Summer product launches', 'This year\'s new products are on the Parts & Shop page: ' +
+          st.vendor.map((id) => D.VENDOR.find((x) => x.id === id).name).join(', ') + '. Parts are also at list price until kickoff.');
+      if (st.month === D.MONTHS.length - 1 && !st.fieldKit) C.mail('Field supplier', 'Field preorders close at kickoff', 'Game sets for the new season can be preordered on the Parts & Shop page until kickoff: ' +
+          U.money(D.FIELD_KITS.half.price) + ' for a half field, ' + U.money(D.FIELD_KITS.full.price) +
+          ' for a full one. After the reveal they cost ' + Math.round(D.FIELD_MARKUP * 100) + '% more and take ' + D.FIELD_DELAY + ' weeks to arrive.');
       const camp = (st.offseason || []).find((o) => o.entered && !o.done && C.offInfo(o.id).month === st.month);
       if (camp && _.startOffseason(camp) !== false) out = 'event';
       if (st.month >= D.MONTHS.length) {
         st.period = 'season'; st.week = 1; st.kickoff = true;
         // Summer builds stop at kickoff; a half-built stage is left on the shelf.
         if (st.offBot && st.offBot.active) { st.offBot.active = false; st.offBot.progress = 0; delete st.alloc.offbot; }
-        Object.keys(st.summer || {}).forEach((pid) => { const s = st.summer[pid]; if (s.active) { s.active = false; delete st.alloc['sp_' + pid]; C.news('The ' + D.summer(pid).name.toLowerCase() + ' was not finished before kickoff and is shelved.'); } });
+        Object.keys(st.summer || {}).forEach((pid) => { const s = st.summer[pid];
+            if (s.active) { s.active = false; delete st.alloc['sp_' + pid];
+                C.news('The ' + D.summer(pid).name.toLowerCase() + ' was not finished before kickoff and is shelved.'); } });
         // Kickoff rush: every team orders at once.
         D.PARTS.forEach((part) => { st.stock[part.id] = Math.floor(D.STOCK_MAX[part.id] / 2); });
         C.pay(300);
@@ -47,7 +54,10 @@
         if (st.fieldKit) C.news('Your ' + D.FIELD_KITS[st.fieldKit.type].name + ' arrived with the game reveal.');
         _.openMentorMarket(st, true);
         C.ask('ri30h');
-        C.mail('Vendors', 'Starter bot released', 'The vendors have published this season\'s starter bot: a reference robot for ' + D.game(st.game).name + ' with a build guide and every part in one box. ' + U.money(D.STARTER.cost) + ' and ' + D.STARTER.hours + ' hours of assembly give every subsystem you have not started a working level 1. It is on the Build page.' + (st.openAlliance ? '' : ' Teams in the Open Alliance are posting their first build threads too: you can join from the Season page.'));
+        C.mail('Vendors', 'Starter bot released', 'The vendors have published this season\'s starter bot: a reference robot for ' +
+          D.game(st.game).name + ' with a build guide and every part in one box. ' + U.money(D.STARTER.cost) + ' and ' + D.STARTER.hours +
+          ' hours of assembly give every subsystem you have not started a working level 1. It is on the Build page.' +
+          (st.openAlliance ? '' : ' Teams in the Open Alliance are posting their first build threads too: you can join from the Season page.'));
       }
     } else {
       const next = C.nextEvent();
@@ -68,7 +78,8 @@
     const scale = Math.min(1, C.hours() / (hoursBefore || 1));
     Object.keys(st.alloc).forEach((id) => {
       const sub = st.robot.subs[id], skill = C.skillOf(id);
-      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : id === 'pbot' ? C.pbotWork() - C.pbot().progress : C.summerOf(id) ? C.summerOf(id).hours - ((st.summer[C.summerOf(id).id] || {}).progress || 0) : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
+      const left = sub ? C.levelWork(id) - sub.progress : id === 'offbot' ? C.offBotWork() - C.offBot().progress : id === 'pbot' ? C.pbotWork() - C.pbot().progress : C.summerOf(id) ? C.summerOf(id).hours - ((st.summer[C.summerOf(id).id] ||
+            {}).progress || 0) : C.skillHours(skill.id) - (C.tree().progress[skill.id] || 0);
       st.alloc[id] = Math.min(Math.round(st.alloc[id] * scale), Math.max(1, Math.ceil(left / C.eff(id))));
     });
     C.sanitizeAlloc();
@@ -91,7 +102,8 @@
     C.news('🏅 Achievement unlocked: ' + a.name + '. ' + a.desc);
     (st.toasts = st.toasts || []).push(id);
     try {
-      if (typeof localStorage !== 'undefined') { const all = C.achievementsEver(); if (!all[id]) { all[id] = { team: st.team.number, season: st.season }; localStorage.setItem(ACH_KEY, JSON.stringify(all)); } }
+      if (typeof localStorage !== 'undefined') { const all = C.achievementsEver();
+          if (!all[id]) { all[id] = { team: st.team.number, season: st.season }; localStorage.setItem(ACH_KEY, JSON.stringify(all)); } }
     } catch (err) { /* private mode: kept in this career only */ }
   }
   /** Check everything that can be read from the state; ev/s add an event that just ended. */
@@ -152,7 +164,8 @@
       graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name), knowhow: C.knowhowRisk(),
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
       income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
-      grade: st.flags.wonWorlds && st.flags.inspireWorlds ? 'S+' : st.flags.wonWorlds || st.flags.inspireWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
+      grade: st.flags.wonWorlds && st.flags.inspireWorlds ? 'S+' : st.flags.wonWorlds ||
+      st.flags.inspireWorlds ? 'S' : st.flags.qualWorlds ? 'A' : st.flags.qualRegional ? 'B' : st.flags.playoffsQ ? 'C' : 'D' };
     const r = st.review, coach = r.events.find((x) => x.s && x.s.coachCompass);
     r.coachCompass = coach ? coach.name : null;
     r.mentorCompass = r.events.filter((x) => x.s && x.s.compassMentor && x.s.awards.includes('Compass Award')).map((x) => ({ name: x.s.compassMentor, event: x.name }));
@@ -180,7 +193,8 @@
     _.graduate(st, st.students.filter((s) => s.grade >= 12));
     st.students = st.students.filter((s) => s.grade < 12);
     st.students.forEach((s) => { s.grade++; });
-    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) + (r.inspire ? 3 : 0), 2, Math.max(2, C.rosterCap() - st.students.length));
+    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) +
+        (r.inspire ? 3 : 0), 2, Math.max(2, C.rosterCap() - st.students.length));
     for (let i = 0; i < recruits && st.students.length < C.rosterCap(); i++) st.students.push(_.student(U.pick([9, 9, 9, 10]), 10, 32 + Math.floor(st.team.rep / 5)));
     // FLL teams that have run a full season send kids up: freshmen who already know their way around a robot.
     const fllGrads = (st.fll || []).filter((t) => t.since < st.season && G.rand() < 0.6).length;
@@ -193,7 +207,8 @@
       if (up) C.news('The B team sends up ' + up + ' student' + (up === 1 ? '' : 's') + ' who already know their way around an FTC robot.');
       C.pay(D.BTEAM.renew); C.news('B team registration renewed: ' + U.money(D.BTEAM.renew) + '.');
     }
-    if ((st.fll || []).length) { C.pay(D.FLL.renew * st.fll.length); C.news('FLL registration renewed for ' + st.fll.length + ' team' + (st.fll.length === 1 ? '' : 's') + ': ' + U.money(D.FLL.renew * st.fll.length) + '.'); }
+    if ((st.fll || []).length) { C.pay(D.FLL.renew * st.fll.length);
+        C.news('FLL registration renewed for ' + st.fll.length + ' team' + (st.fll.length === 1 ? '' : 's') + ': ' + U.money(D.FLL.renew * st.fll.length) + '.'); }
     const kept = [];
     st.sponsors.forEach((s) => {
       if (kept.length < 6 && (r.inspire || G.rand() < 0.45 + st.team.rep / 300 + (r.met ? 0.15 : 0))) { kept.push(s); C.earn(s.amount); }
@@ -212,7 +227,8 @@
     const mentorBill = st.mentors.reduce((a, m) => a + (m.cost || 0), 0);
     if (mentorBill) C.pay(mentorBill);
     const salvaged = [];
-    Object.keys(st.robot.used || {}).forEach((id) => { const n = Math.floor(st.robot.used[id] * D.SALVAGE); if (n) { st.inventory[id] = (st.inventory[id] || 0) + n; salvaged.push(n + ' ' + D.part(id).name); } });
+    Object.keys(st.robot.used || {}).forEach((id) => { const n = Math.floor(st.robot.used[id] * D.SALVAGE);
+        if (n) { st.inventory[id] = (st.inventory[id] || 0) + n; salvaged.push(n + ' ' + D.part(id).name); } });
     st.season++; st.year++; st.phase = 'play'; st.kickoff = false; st.review = null;
     st.flags = {}; st.alloc = {}; st.overtime = false; st.light = false; st.pitched = false;
     st.awards = { portfolio: 0, outreach: Math.round(st.awards.outreach * 0.3) };
@@ -226,7 +242,8 @@
     _.setupSeason(st);
     if (forgotten.length) {
       C.news('The seniors took some know-how with them: ' + forgotten.join(', ') + '.');
-      C.mail('Team captain', 'Know-how lost at graduation', 'With last year\'s seniors gone, the team has slipped in: ' + forgotten.join(', ') + '. Relearning a lost level starts half done. Mentors and a strong engineering portfolio help keep know-how through graduation.');
+      C.mail('Team captain', 'Know-how lost at graduation', 'With last year\'s seniors gone, the team has slipped in: ' + forgotten.join(', ') +
+        '. Relearning a lost level starts half done. Mentors and a strong engineering portfolio help keep know-how through graduation.');
     } else if (r.graduating.length && D.SKILLS.some((k) => C.has(k.id))) C.news('The seniors graduated, but the team held on to all of its know-how.');
     if (salvaged.length) C.news('Stripped last year\'s robot for parts: ' + salvaged.join(', ') + '.');
     if (mentorBill) C.news('Mentor expenses for the new season: ' + U.money(mentorBill) + '.');

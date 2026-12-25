@@ -85,7 +85,8 @@
         const p = pos(side, z);
         c.globalAlpha = 0.22; c.fillStyle = g.color; c.beginPath(); c.arc(px(p[0]), px(p[1]), px(0.055), 0, 7); c.fill();
         c.globalAlpha = 0.9;
-        for (let k = 0; k < 5; k++) { const an = k * 1.26 + zi; c.beginPath(); c.arc(px(p[0]) + Math.cos(an) * px(0.028), px(p[1]) + Math.sin(an) * px(0.028), px(0.011), 0, 7); c.fill(); }
+        for (let k = 0; k < 5; k++) { const an = k * 1.26 + zi; c.beginPath();
+            c.arc(px(p[0]) + Math.cos(an) * px(0.028), px(p[1]) + Math.sin(an) * px(0.028), px(0.011), 0, 7); c.fill(); }
         c.globalAlpha = 1;
       });
       const e = pos(side, L.end);
@@ -106,7 +107,8 @@
       const t = r.blocking && m.robots.find((x) => x.id === r.blocking);
       if (!t) return;
       c.save(); c.setLineDash([px(0.01), px(0.008)]); c.strokeStyle = 'rgba(255,210,74,.8)'; c.lineWidth = 2 * dpr;
-      c.beginPath(); c.moveTo(px(r.px + (r.x - r.px) * a), px(r.py + (r.y - r.py) * a)); c.lineTo(px(t.px + (t.x - t.px) * a), px(t.py + (t.y - t.py) * a)); c.stroke(); c.restore();
+      c.beginPath(); c.moveTo(px(r.px + (r.x - r.px) * a), px(r.py + (r.y - r.py) * a)); c.lineTo(px(t.px + (t.x - t.px) * a), px(t.py +
+          (t.y - t.py) * a)); c.stroke(); c.restore();
     });
     m.robots.forEach((r) => {
       const x = px(r.px + (r.x - r.px) * a), y = px(r.py + (r.y - r.py) * a);
@@ -115,12 +117,15 @@
       c.beginPath(); c.roundRect(x - R, y - R, R * 2, R * 2, R * 0.3); c.fill();
       c.lineWidth = (r.isPlayer ? 3 : 1.5) * dpr; c.strokeStyle = r.isPlayer ? '#ffd24a' : 'rgba(255,255,255,.55)'; c.stroke();
       if (r.endTier > 0) { c.strokeStyle = '#7dffa8'; c.lineWidth = 2 * dpr; c.beginPath(); c.arc(x, y, R * 1.45, 0, 7); c.stroke(); }
-      if (r.carrying && !down) { c.fillStyle = g.color; c.strokeStyle = '#111'; c.lineWidth = dpr; c.beginPath(); c.arc(x + R * 0.75, y - R * 0.75, R * 0.36, 0, 7); c.fill(); c.stroke(); }
+      if (r.carrying && !down) { c.fillStyle = g.color; c.strokeStyle = '#111'; c.lineWidth = dpr; c.beginPath();
+          c.arc(x + R * 0.75, y - R * 0.75, R * 0.36, 0, 7); c.fill(); c.stroke(); }
       c.fillStyle = '#fff'; c.font = '700 ' + px(0.024) + 'px system-ui';
       c.fillText(down ? (r.dead ? 'X' : '!') : String(r.num), x, y);
-      if (!down && (r.state === 'defend' || r.state === 'toPartner' || r.state === 'handing')) { c.font = '700 ' + px(0.02) + 'px system-ui'; c.fillStyle = '#ffd24a'; c.fillText(r.state === 'defend' ? 'D' : 'F', x + R * 0.95, y + R * 0.95); }
+      if (!down && (r.state === 'defend' || r.state === 'toPartner' || r.state === 'handing')) { c.font = '700 ' + px(0.02) + 'px system-ui';
+          c.fillStyle = '#ffd24a'; c.fillText(r.state === 'defend' ? 'D' : 'F', x + R * 0.95, y + R * 0.95); }
     });
 
-    if (m.t <= D.MATCH.auto && !m.done) { c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 ' + px(0.026) + 'px system-ui'; c.fillText('AUTONOMOUS', S / 2, px(0.035)); }
+    if (m.t <= D.MATCH.auto && !m.done) { c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 ' + px(0.026) + 'px system-ui';
+        c.fillText('AUTONOMOUS', S / 2, px(0.035)); }
   }
 })(window.FTC);

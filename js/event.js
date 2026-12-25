@@ -36,7 +36,8 @@
     const rounds = type === 'offseason' && entries.length > 16 ? ROUNDS.regional : ROUNDS[type];
     for (let r = 0; r < rounds; r++) {
       const s = U.shuffle(ids);
-      for (let i = 0; i < s.length; i += 4) ev.schedule.push({ kind: 'qual', label: 'Qualification ' + n++, red: [s[i], s[i + 1]], blue: [s[i + 2], s[i + 3]], res: null });
+      for (let i = 0; i < s.length; i += 4) ev.schedule.push({ kind: 'qual', label: 'Qualification ' +
+            n++, red: [s[i], s[i + 1]], blue: [s[i + 2], s[i + 3]], res: null });
     }
     return ev;
   };
@@ -124,7 +125,8 @@
           t.pf += mine;
           if (mine > theirs) { t.w++; t.rp += 2; } else if (mine < theirs) t.l++; else { t.t++; t.rp += 1; }
         });
-        ev.feed.push(m.label + ': ' + (tie ? g.div[a] + ' and ' + g.div[c] + ' tie, ' + res.r + '-' + res.b : 'the ' + g.div[win] + ' winners beat the ' + g.div[lose] + ' winners, ' + score));
+        ev.feed.push(m.label + ': ' + (tie ? g.div[a] + ' and ' + g.div[c] + ' tie, ' + res.r + '-' + res.b : 'the ' + g.div[win] +
+            ' winners beat the ' + g.div[lose] + ' winners, ' + score));
         g.ri++;
         return;
       }
@@ -278,7 +280,8 @@
     const P = G.state.awards;
     // An alum on the panel sits out your interview, but the judges know your story.
     const val = (id, k) => { const t = E.team(ev, id); return t.isPlayer ? Math.min(100, P[k === 'port' ? 'portfolio' : 'outreach'] + (ev.alumJudge ? 4 : 0)) : t[k]; };
-    const robot = (id) => { const p = E.team(ev, id).isPlayer ? G.Career.playerPerf() : E.team(ev, id).perf; return (p.speed + p.intake + p.scorer + p.endgame + p.auto + p.rel) / 6; };
+    const robot = (id) => { const p = E.team(ev, id).isPlayer ? G.Career.playerPerf() : E.team(ev, id).perf;
+        return (p.speed + p.intake + p.scorer + p.endgame + p.auto + p.rel) / 6; };
     // Awards are judged across the whole event: at Worlds, every division (manual T702).
     const pool = order.map((id, i) => [id, i / n]).concat(...E.others(ev).map((o) => E.rankings(o).map((id, i, a) => [id, i / a.length])));
     const give = (name, fn) => {
@@ -308,13 +311,15 @@
     adv.forEach((id) => { if (ev.advancing.length < (ev.slots || SLOTS[ev.type]) && !ev.advancing.includes(id)) ev.advancing.push(id); });
     // The next teams in line after the Worlds spots are invited to a Premier Event.
     ev.premierInv = [];
-    if (ev.premierSlots) adv.forEach((id) => { if (ev.premierInv.length < ev.premierSlots && !ev.advancing.includes(id) && !ev.premierInv.includes(id)) ev.premierInv.push(id); });
+    if (ev.premierSlots) adv.forEach((id) => { if (ev.premierInv.length < ev.premierSlots && !ev.advancing.includes(id) &&
+            !ev.premierInv.includes(id)) ev.premierInv.push(id); });
 
     const ai = ev.alliances.findIndex((a) => a.includes('P'));
     const s = ev.stats.P;
     ev.summary = {
       rank: order.indexOf('P') + 1, of: n, record: s.w + '-' + s.l + '-' + s.t, seed: ai + 1,
-      result: ai < 0 ? 'Not selected' : !ev.grand ? E.place(ev, ai) : ai !== ev.bracket.champ ? 'Division ' + E.place(ev, ai) : ev.grand.champ === 0 ? 'Winning Alliance' : ev.grand.runnerUp === 0 ? 'Finalist' : 'da Vinci ' + U.ordinal(E.grandOrder(ev.grand).indexOf(0) + 1),
+      result: ai < 0 ? 'Not selected' : !ev.grand ? E.place(ev, ai) : ai !== ev.bracket.champ ? 'Division ' +
+      E.place(ev, ai) : ev.grand.champ === 0 ? 'Winning Alliance' : ev.grand.runnerUp === 0 ? 'Finalist' : 'da Vinci ' + U.ordinal(E.grandOrder(ev.grand).indexOf(0) + 1),
       division: ev.division || null, divisionWin: !!ev.grand && ai >= 0 && ai === ev.bracket.champ,
       awards: ev.awards.filter((a) => a.id === 'P').map((a) => a.name),
       advanced: ev.advancing.includes('P'),
@@ -372,20 +377,23 @@
         // a round robin, then the top two play the finals, first to two wins. (A save from before the
         // round robin restarts the da Vinci field.)
         if (!ev.grand || !ev.grand.table) {
-          const divs = E.others(ev), won = (o) => o.division + ' Division won by Alliance ' + (o.bracket.champ + 1) + ': ' + o.alliances[o.bracket.champ].map((id) => E.team(ev, id).num).join(' · ');
+          const divs = E.others(ev), won = (o) => o.division + ' Division won by Alliance ' + (o.bracket.champ + 1) + ': ' +
+            o.alliances[o.bracket.champ].map((id) => E.team(ev, id).num).join(' · ');
           divs.forEach((o) => { E.simulate(o); ev.feed.push(won(o) + '.'); });
           ev.feed.push(won(ev) + '. On to the da Vinci field.');
           const teams = [ev.alliances[ev.bracket.champ]].concat(divs.map((o) => o.alliances[o.bracket.champ]));
           ev.grand = { teams, div: [ev.division].concat(divs.map((o) => o.division)), rr: teams.length > 2 ? roundRobin(teams.length) : [], ri: 0,
             table: teams.map(() => ({ w: 0, l: 0, t: 0, rp: 0, pf: 0 })), final: null, played: [], champ: null, runnerUp: null };
-          if (teams.length > 2) ev.feed.push('The da Vinci round robin: ' + teams.length + ' division winners each play every other once. The top two meet in the finals.');
+          if (teams.length > 2) ev.feed.push('The da Vinci round robin: ' + teams.length +
+              ' division winners each play every other once. The top two meet in the finals.');
         }
         const g = ev.grand;
         if (g.champ != null) { ev.stage = 'awards'; continue; }
         let m;
         if (g.ri < g.rr.length) {
           const [a, c] = g.rr[g.ri];
-          m = { kind: 'playoff', grand: true, rr: true, ga: a, gb: c, label: 'da Vinci round robin ' + (g.ri + 1) + ' of ' + g.rr.length, red: g.teams[a], blue: g.teams[c], res: null };
+          m = { kind: 'playoff', grand: true, rr: true, ga: a, gb: c, label: 'da Vinci round robin ' + (g.ri + 1) + ' of ' +
+              g.rr.length, red: g.teams[a], blue: g.teams[c], res: null };
         } else {
           if (!g.final) {
             const top = g.rr.length ? E.grandOrder(g).slice(0, 2) : [0, 1];
@@ -393,7 +401,8 @@
             if (g.rr.length) ev.feed.push('Round robin complete. The ' + g.div[top[0]] + ' and ' + g.div[top[1]] + ' Division alliances meet in the finals.');
           }
           const [a, c] = g.final.a;
-          m = { kind: 'playoff', grand: true, ga: a, gb: c, label: 'da Vinci finals ' + (g.played.filter((p) => p.fin).length + 1), red: g.teams[a], blue: g.teams[c], res: null };
+          m = { kind: 'playoff', grand: true, ga: a, gb: c, label: 'da Vinci finals ' +
+              (g.played.filter((p) => p.fin).length + 1), red: g.teams[a], blue: g.teams[c], res: null };
         }
         if (E.hasPlayer(m)) return { need: 'match', match: m };
         E.complete(ev, m, G.Match.run(E.build(ev, m)));

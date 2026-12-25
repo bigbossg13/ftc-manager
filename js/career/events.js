@@ -31,8 +31,10 @@
     if (G.rand() >= r.p) { ev.feed.push('Your robot passed inspection.'); return; }
     ev.noShow = r.reasons.length >= 2 ? 2 : 1;
     const why = r.reasons.length ? ' (' + r.reasons.join(', ') + ')' : '';
-    ev.feed.push('Your robot failed inspection' + why + '. It will miss ' + (ev.noShow === 1 ? 'its first match' : 'its first two matches') + ' while the team fixes it.');
-    C.news('Failed inspection at the ' + ev.name + why + ': the robot misses ' + (ev.noShow === 1 ? 'its first qualification match.' : 'its first two qualification matches.'));
+    ev.feed.push('Your robot failed inspection' + why + '. It will miss ' + (ev.noShow === 1 ? 'its first match' : 'its first two matches') +
+      ' while the team fixes it.');
+    C.news('Failed inspection at the ' + ev.name + why + ': the robot misses ' +
+      (ev.noShow === 1 ? 'its first qualification match.' : 'its first two qualification matches.'));
   }
 
   /* ---------- Pit spot ---------- */
@@ -124,7 +126,8 @@
     _.alumJudge(st, st.event);
     _.alumRivals(st.event);
     if (cal.type === 'regional' || cal.type === 'worlds') st.event.coachCompass = coachNominated();
-    C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) + (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
+    C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) +
+      (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
   }
 
   /* ---------- Surprises from the students ---------- */
@@ -204,7 +207,8 @@
       Object.assign(st.event, { scouts: C.scouts(), game: C.offGame(), offId: o.id, premier: true });
       st.hoursMod = -st.students.length * 6; // the trip takes most of a week
       C.sanitizeAlloc();
-      C.news('Arrived in ' + info.place + ' for the ' + info.name + ', with last season\'s robot (' + D.game(C.offGame()).name + ') and ' + info.size + ' teams from all over.');
+      C.news('Arrived in ' + info.place + ' for the ' + info.name + ', with last season\'s robot (' + D.game(C.offGame()).name + ') and ' +
+        info.size + ' teams from all over.');
       return;
     }
     const byRating = st.world.teams.slice().sort((a, b) => b.rating - a.rating);
@@ -251,14 +255,17 @@
     }
     if (ev.type === 'offseason') {
       const o = st.offseason.find((x) => x.id === ev.offId);
-      const rep = (ev.premier ? { 'Winning Alliance': 7, Finalist: 5, '3rd place': 4, '4th place': 3.5, 'Tied 5th': 2.5, 'Tied 7th': 2 }[s.result] || 1.5 : { 'Winning Alliance': 2, Finalist: 1.5, '3rd place': 1.2, '4th place': 1, 'Tied 5th': 0.6, 'Tied 7th': 0.4 }[s.result] || 0);
+      const rep = (ev.premier ? { 'Winning Alliance': 7, Finalist: 5, '3rd place': 4, '4th place': 3.5, 'Tied 5th': 2.5, 'Tied 7th': 2 }[s.result] ||
+          1.5 : { 'Winning Alliance': 2, Finalist: 1.5, '3rd place': 1.2, '4th place': 1, 'Tied 5th': 0.6, 'Tied 7th': 0.4 }[s.result] || 0);
       C.rep(rep);
       st.morale = U.clamp(st.morale + 3 + rep * 2, 5, 100);
       st.practice = Math.min(100, st.practice + 8);
       C.ROLES.forEach((r) => { const d = st.students.find((x) => x.id === st.driveTeam[r]); if (d) d.drive = Math.min(100, d.drive + 3); });
       if (s.result === 'Winning Alliance') {
         st.banners.push({ season: st.season, text: ev.premier ? 'Premier Event Champion' : 'Offseason Champion', sub: ev.name, epic: !!ev.premier });
-        congrats({ kind: 'win', title: ev.premier ? 'Premier Event Champions!' : 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' + ev.name + '.'].concat(ev.premier ? ['Reputation +' + rep + '. Teams from all over will remember that number.'] : [], ['A new banner hangs on the Season screen and the drive team comes home sharper.']) });
+        congrats({ kind: 'win', title: ev.premier ? 'Premier Event Champions!' : 'Offseason Champions!', event: ev.name, lines: ['Your alliance won the ' +
+                ev.name + '.'].concat(ev.premier ? ['Reputation +' + rep +
+                  '. Teams from all over will remember that number.'] : [], ['A new banner hangs on the Season screen and the drive team comes home sharper.']) });
       }
       o.done = true; o.summary = s;
       C.checkAchievements(ev, s);
@@ -284,7 +291,8 @@
     s.awards.forEach((a) => {
       if (a === 'Compass Award' && s.coachCompass) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: 'Head Coach', compass: true });
       else if (a === 'Compass Award' && s.compassMentor) st.banners.push({ season: st.season, text: 'Compass Award', sub: ev.name, who: s.compassMentor, compass: true });
-      else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire && a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
+      else if (a === 'Inspire Award' || a === 'Compass Award') st.banners.push({ season: st.season, text: worldInspire &&
+            a === 'Inspire Award' ? 'World Inspire Award' : a, sub: ev.name, epic: worldInspire && a === 'Inspire Award' });
     });
     const PLACE_REP = { 'Winning Alliance': 4, Finalist: 3, '3rd place': 2, '4th place': 1.5, 'Tied 5th': 1, 'Tied 7th': 0.7 };
     // A place inside one division at Worlds counts a little less than the same place overall.
@@ -292,7 +300,9 @@
     let rep = PLACE_REP[s.result] || (s.result.indexOf('da Vinci ') === 0 ? 3 : s.result.indexOf('Division ') === 0 ? 0.8 * (PLACE_REP[s.result.slice(9)] || 0) : 0);
     if (s.divisionWin) {
       st.banners.push({ season: st.season, text: s.division + ' Division Winner', sub: ev.name });
-      C.news('Your alliance won the ' + s.division + ' Division at the ' + ev.name + ' and played on the da Vinci field' + (s.result === 'Winning Alliance' ? ', winning the championship.' : s.result === 'Finalist' ? ', losing in the finals.' : ', finishing ' + s.result.slice(9) + ' in the round robin.'));
+      C.news('Your alliance won the ' + s.division + ' Division at the ' + ev.name + ' and played on the da Vinci field' +
+        (s.result === 'Winning Alliance' ? ', winning the championship.' : s.result === 'Finalist' ? ', losing in the finals.' : ', finishing ' +
+          s.result.slice(9) + ' in the round robin.'));
     }
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
@@ -310,7 +320,8 @@
       C.earn(purse);
       st.students.forEach((x) => { _.SKILLS.forEach((k) => { if (typeof x[k] === 'number') x[k] = Math.min(100, x[k] + 8); }); });
       st.awards.outreach = Math.min(100, st.awards.outreach + 25);
-      C.news('🌟 WORLD INSPIRE AWARD! The judges name ' + st.team.name + ' the best all-round team on the planet. Reputation soars, every student is walking on air, and new backers pledge ' + U.money(purse) + '.');
+      C.news('🌟 WORLD INSPIRE AWARD! The judges name ' + st.team.name +
+        ' the best all-round team on the planet. Reputation soars, every student is walking on air, and new backers pledge ' + U.money(purse) + '.');
     }
     if (s.advanced) {
       const flag = first ? 'qualRegional' : 'qualWorlds';
@@ -318,14 +329,18 @@
         st.flags[flag] = true;
         const gift = first ? 500 : 2500;
         C.earn(gift);
-        C.news('Qualified for the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '! Supporters chip in ' + U.money(gift) + '.');
+        C.news('Qualified for the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') +
+          '! Supporters chip in ' + U.money(gift) + '.');
         if (!first) {
           st.hotel = { season: st.season, week: st.week, booked: null };
-          C.mail('Travel', 'Book the Worlds hotel', 'Hotel rooms near the World Championship go fast. Prices rise about ' + Math.round(D.HOTEL_RISE * 100) + '% a week from now, the walking-distance hotel sells out in ' + D.HOTELS.near.sellsOut + ' weeks, and if nothing is booked by Worlds the team gets whatever is left at last-minute prices. Book on the HQ page.');
+          C.mail('Travel', 'Book the Worlds hotel', 'Hotel rooms near the World Championship go fast. Prices rise about ' +
+            Math.round(D.HOTEL_RISE * 100) + '% a week from now, the walking-distance hotel sells out in ' + D.HOTELS.near.sellsOut +
+            ' weeks, and if nothing is booked by Worlds the team gets whatever is left at last-minute prices. Book on the HQ page.');
         }
       }
     }
-    const partners = s.seed > 0 ? (ev.alliances[s.seed - 1] || []).filter((id) => id !== 'P').map((id) => { const t = G.Event.team(ev, id); return t.num + ' ' + t.name; }) : [];
+    const partners = s.seed > 0 ? (ev.alliances[s.seed - 1] ||
+        []).filter((id) => id !== 'P').map((id) => { const t = G.Event.team(ev, id); return t.num + ' ' + t.name; }) : [];
     if (worldInspire) {
       congrats({ kind: 'worldInspire', title: 'World Inspire Award', event: ev.name, lines: [
         'The judges name ' + st.team.name + ' the best all-round team in the world.',
@@ -334,15 +349,22 @@
     } else if (s.result === 'Winning Alliance' || s.awards.includes('Inspire Award')) {
       const won = s.result === 'Winning Alliance', insp = s.awards.includes('Inspire Award');
       const lines = [];
-      if (won) lines.push(ev.type === 'worlds' ? 'Your alliance won the World Championship!' : 'Your alliance won the ' + ev.name + (partners.length ? ' with ' + partners.join(' and ') : '') + '.');
+      if (won) lines.push(ev.type === 'worlds' ? 'Your alliance won the World Championship!' : 'Your alliance won the ' + ev.name +
+          (partners.length ? ' with ' + partners.join(' and ') : '') + '.');
       if (insp) lines.push('The judges gave you the Inspire Award, the top honour at the event.');
       if (s.awards.length > (insp ? 1 : 0)) lines.push('Awards: ' + s.awards.join(', ') + '.');
       lines.push('Reputation +' + Math.round(rep * mult) + '. A new banner hangs on the Season screen.');
-      if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' + (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '!');
+      if (s.advanced && ev.type !== 'worlds') lines.push('You advance to the ' +
+          (first ? (st.calendar.find((c) => c.type === 'regional') || {}).name : 'World Championship') + '!');
       congrats({ kind: ev.type === 'worlds' && won ? 'worldChamp' : insp ? 'inspire' : 'win',
-        title: ev.type === 'worlds' && won ? 'World Champions!' : won && insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
+        title: ev.type === 'worlds' && won ? 'World Champions!' : won &&
+        insp ? 'Event Champions and Inspire Award!' : won ? 'Event Champions!' : 'Inspire Award!', event: ev.name, lines });
     }
-    if (s.divisionWin && s.result !== 'Winning Alliance' && !worldInspire) congrats({ kind: 'win', title: s.division + ' Division Winners!', event: ev.name, lines: ['Your alliance won the ' + s.division + ' Division' + (partners.length ? ' with ' + partners.join(' and ') : '') + ' and played on the da Vinci field against the other division winners' + (s.result === 'Finalist' ? ', all the way to the finals.' : '.'), 'Another division\'s alliance took the title this time, but a Division Winner banner hangs on the Season screen.'] });
+    if (s.divisionWin && s.result !== 'Winning Alliance' &&
+        !worldInspire) congrats({ kind: 'win', title: s.division +
+          ' Division Winners!', event: ev.name, lines: ['Your alliance won the ' + s.division + ' Division' +
+            (partners.length ? ' with ' + partners.join(' and ') : '') + ' and played on the da Vinci field against the other division winners' +
+            (s.result === 'Finalist' ? ', all the way to the finals.' : '.'), 'Another division\'s alliance took the title this time, but a Division Winner banner hangs on the Season screen.'] });
     if (s.coachCompass) {
       // The secret is out: the students nominated you.
       st.flags.coachCompass = true;
@@ -365,19 +387,24 @@
         congrats({ kind: 'compass', title: 'Compass Award: ' + m.name, hello: 'Well deserved!', event: ev.name, lines: [
           'The judges give the Compass Award to ' + m.name + ', your ' + D.MENTOR_AREAS[m.area] + ' mentor.',
           'The students\' nomination video had the whole team in it, and half the audience in tears.',
-          was ? m.name + ' is so touched that they will cover half of their own expenses from now on: ' + U.money(was) + ' a season becomes ' + U.money(m.cost) + '.' : m.name + ' says the award means more than anything they could be paid.',
+          was ? m.name + ' is so touched that they will cover half of their own expenses from now on: ' + U.money(was) + ' a season becomes ' +
+          U.money(m.cost) + '.' : m.name + ' says the award means more than anything they could be paid.',
           'Morale +4. A Compass banner with their name on it hangs on the Season screen.'] });
       } else C.news('🧭 ' + s.compassMentor + ' wins the Compass Award again at the ' + ev.name + '.');
     } else if (ev.coachCompass) {
-      C.news('On the bus home someone lets slip that the students had secretly nominated you for the Compass Award at the ' + ev.name + '. It didn\'t win, but they wanted you to know.');
+      C.news('On the bus home someone lets slip that the students had secretly nominated you for the Compass Award at the ' + ev.name +
+        '. It didn\'t win, but they wanted you to know.');
       st.morale = U.clamp(st.morale + 2, 5, 100);
     }
     if (s.premier) {
       st.premierInvite = { season: st.season + 1, from: ev.name };
       C.rep(1);
       C.news('Invited to a Premier Event! Pick one from Season → Offseason events next summer.');
-      congrats({ kind: 'premier', title: 'Premier Event invitation', event: ev.name, lines: ['You did not take a Worlds spot, but your result earns an invitation to a Premier Event next summer.', 'Pick one of ' + D.PREMIER.length + ' events on the Season → Offseason events page once the offseason starts. You play it with this season\'s robot.'] });
-      C.mail('FIRST Tech Challenge', 'Premier Event invitation', 'Your result at the ' + ev.name + ' earns an invitation to a Premier Event: a summer capstone event with teams from many regions, played with this season\'s robot. Next summer, sign up for one of them on the Season → Offseason events page before the month it is held. Fees run from ' + U.money(Math.min.apply(null, D.PREMIER.map((x) => x.fee))) + ' to ' + U.money(Math.max.apply(null, D.PREMIER.map((x) => x.fee))) + '.');
+      congrats({ kind: 'premier', title: 'Premier Event invitation', event: ev.name, lines: ['You did not take a Worlds spot, but your result earns an invitation to a Premier Event next summer.', 'Pick one of ' +
+              D.PREMIER.length + ' events on the Season → Offseason events page once the offseason starts. You play it with this season\'s robot.'] });
+      C.mail('FIRST Tech Challenge', 'Premier Event invitation', 'Your result at the ' + ev.name +
+        ' earns an invitation to a Premier Event: a summer capstone event with teams from many regions, played with this season\'s robot. Next summer, sign up for one of them on the Season → Offseason events page before the month it is held. Fees run from ' +
+        U.money(Math.min.apply(null, D.PREMIER.map((x) => x.fee))) + ' to ' + U.money(Math.max.apply(null, D.PREMIER.map((x) => x.fee))) + '.');
     }
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;

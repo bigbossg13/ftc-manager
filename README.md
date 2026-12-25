@@ -67,11 +67,17 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 | `js/match.js` | Match engine (used for live, quick-sim and rival matches) |
 | `js/event.js` | Schedule, rankings, alliance selection, playoffs, awards |
 | `js/advice.js` | The build lead's in-season recommendations |
-| `js/career.js` | Team state, weekly work, finances, season rollover |
+| `js/career/` | The career, by topic: `core` (state, new career and season), `robot`, `skills`, `team`, `work` (hours and the week's work), `program` (tiers, sponsors, B team, alumni, FLL), `events`, `inbox`, `season` (the turn, achievements, season review) |
 | `js/matchview.js` | Live match canvas |
 | `js/realteam.js` | Looks up a real team on FTCScout and builds its starting situation |
-| `js/ui.js` | All screens |
+| `js/ui/` | The screens: `kit` (shared HTML builders), one file per section, and `main` (drawing and click handlers) |
 | `tools/smoke.js` | Headless autoplay for crash and balance checks |
+| `tools/check-actions.js`, `tools/check-realteam.js` | Check that every button has a handler, and the real-team starts |
+| `tools/load.js` | Loads the scripts `index.html` lists into Node, for the tools |
+
+Scripts load in the order `index.html` lists them, so a new file needs a line there. Helpers shared between the career files live on `C._`, and between the screens on `UI.shared`.
+
+To check a change, run `npm install` once for the linter, then `npm test` (lint, button check, real-team check and autoplay). The game itself needs none of this.
 
 ## Balance testing
 

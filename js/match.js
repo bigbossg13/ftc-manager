@@ -57,12 +57,14 @@
   function defTarget(m, r) {
     const opp = m.robots.filter((x) => x.side !== r.side && !x.dead && x.state !== 'done');
     // Stick with one target once picked, so the defender isn't zig-zagging between two robots.
-    const t = opp.find((x) => x.id === r.plan.target) || opp.find((x) => x.id === r.defId) || opp.sort((a, b) => (b.perf.scorer + b.perf.speed + b.perf.intake) - (a.perf.scorer + a.perf.speed + a.perf.intake))[0] || null;
+    const t = opp.find((x) => x.id === r.plan.target) || opp.find((x) => x.id === r.defId) ||
+      opp.sort((a, b) => (b.perf.scorer + b.perf.speed + b.perf.intake) - (a.perf.scorer + a.perf.speed + a.perf.intake))[0] || null;
     r.defId = t ? t.id : null;
     return t;
   }
   /** The alliance partner a feeder hands game pieces to. */
-  const feedPartner = (m, r) => m.robots.find((x) => x.side === r.side && x !== r && !x.dead && x.state !== 'done' && x.plan.role !== 'feed' && x.state !== 'toEnd' && x.state !== 'ending') || null;
+  const feedPartner = (m, r) => m.robots.find((x) => x.side === r.side && x !== r && !x.dead && x.state !== 'done' && x.plan.role !== 'feed' &&
+      x.state !== 'toEnd' && x.state !== 'ending') || null;
 
   function decide(m, g, r, auto) {
     const rng = m.rng;
@@ -160,7 +162,9 @@
     if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100 + contact) * risk) {
       const major = rng() < (pace === 'push' ? 0.25 : 0.1), pts = major ? T.major : T.penalty;
       m.score[1 - r.side].pen += pts;
-      log(m, r.side, (major ? 'Major penalty on ' : 'Penalty on ') + r.num + (major ? U.pick([' for contact in the protected zone', ' for pinning', ' for a game element outside the field'], rng) : '') + ' (+' + pts + ' to ' + (r.side ? 'Red' : 'Blue') + ')');
+      log(m, r.side, (major ? 'Major penalty on ' : 'Penalty on ') + r.num +
+          (major ? U.pick([' for contact in the protected zone', ' for pinning', ' for a game element outside the field'], rng) : '') + ' (+' + pts +
+          ' to ' + (r.side ? 'Red' : 'Blue') + ')');
     }
     if (r.state === 'done' || (auto && (r.autoBroken || r.state === 'wait'))) return;
 
@@ -204,7 +208,8 @@
         r.x = r.tx; r.y = r.ty;
         const jitter = 0.85 + 0.3 * rng();
         if (r.state === 'toCollect') { r.state = 'collecting'; r.timer = (3.6 - 2.8 * pf.intake / 100) * g.collectTime * jitter * tf; }
-        else if (r.state === 'toGoal') { r.state = 'scoring'; r.timer = (r.goal === 'high' ? 4.2 - 3 * pf.scorer / 100 : 2.2 - 1.2 * pf.scorer / 100) * g.scoreTime * jitter * tf; }
+        else if (r.state === 'toGoal') { r.state = 'scoring';
+            r.timer = (r.goal === 'high' ? 4.2 - 3 * pf.scorer / 100 : 2.2 - 1.2 * pf.scorer / 100) * g.scoreTime * jitter * tf; }
         else { r.state = 'ending'; r.timer = r.tryTier > 0 ? r.endTime * jitter / speedUp : 1; }
       } else { r.x += (r.tx - r.x) / d * stepLen; r.y += (r.ty - r.y) / d * stepLen; }
     } else if (r.state === 'handing') {

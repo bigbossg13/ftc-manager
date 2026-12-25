@@ -40,10 +40,12 @@
     // Offseason events are played with the offseason robot and this year's drive team.
     const pit = st.event ? C.pitBonus() : 0;
     const hotel = st.event && st.event.type === 'worlds' ? C.hotelFx().driver : 0;
-    if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf(); return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill() }); }
+    if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf();
+        return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill() }); }
     const w = (id) => Math.max(12, C.stat(id) - C.wearStatLoss(id));
     return { speed: w('drive'), intake: w('intake'), scorer: w('scorer'), endgame: w('endgame'),
-      auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit + (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100) };
+      auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit +
+          (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100) };
   };
 
   /* ---------- Parts and the shop ---------- */
@@ -76,7 +78,8 @@
   /** Parts the next level of every subsystem not yet started would use. */
   C.plannedParts = function () {
     const st = G.state, out = {};
-    D.SUBS.forEach((s) => { const r = st.robot.subs[s.id]; if (!r.active && r.level < C.concept(s.id).max) { const need = C.recipe(s.id); Object.keys(need).forEach((id) => { out[id] = (out[id] || 0) + need[id]; }); } });
+    D.SUBS.forEach((s) => { const r = st.robot.subs[s.id];
+        if (!r.active && r.level < C.concept(s.id).max) { const need = C.recipe(s.id); Object.keys(need).forEach((id) => { out[id] = (out[id] || 0) + need[id]; }); } });
     return out;
   };
   /** What the team is short of for those upgrades. */
@@ -105,7 +108,8 @@
       const hit = left.find((x) => (r -= W[x.id]) < 0) || left[left.length - 1];
       st.stock[hit.id] = 0; gone.push(hit.id);
     });
-    if (gone.length) C.news('Sold out at the shop this week: ' + gone.map((id) => D.part(id).name).join(', ') + '. Shelves refill next week; ' + D.ALT_VENDOR.name + ' has stock at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%.');
+    if (gone.length) C.news('Sold out at the shop this week: ' + gone.map((id) => D.part(id).name).join(', ') + '. Shelves refill next week; ' +
+        D.ALT_VENDOR.name + ' has stock at +' + Math.round(D.ALT_VENDOR.markup * 100) + '%.');
   }
   C.buyPart = function (id, qty) {
     const st = G.state, cost = C.partCost(id, qty);
@@ -126,7 +130,8 @@
     const know = Math.min(7, G.state.knowledge[subId + ':' + s.concept] || 0);
     const skill = subId === 'software' ? 0.15 * C.power('vcs') : 0.1 * C.power('cad') + (subId === 'scorer' && C.launcherGame() ? 0.15 * C.power('feeder') : 0);
     const effort = (D.EFFORT[s.effort] || D.EFFORT.std).hours;
-    return Math.max(1, Math.round(C.baseHours(subId) * effort * (1 - 0.04 * know) * (1 - C.perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork || {})[subId] || 0)) * (G.state.openAlliance ? 1 - D.OPEN_ALLIANCE.work : 1)) + (s.slip || 0));
+    return Math.max(1, Math.round(C.baseHours(subId) * effort * (1 - 0.04 * know) * (1 - C.perk(subId, 'work')) * (1 - skill) * (1 - ((G.state.summerWork ||
+                {})[subId] || 0)) * (G.state.openAlliance ? 1 - D.OPEN_ALLIANCE.work : 1)) + (s.slip || 0));
   };
   C.canUpgrade = function (subId) {
     const st = G.state, s = st.robot.subs[subId];
@@ -195,7 +200,8 @@
   };
 
   /* ---------- Practice robot ---------- */
-  C.pbot = () => { const st = G.state; if (!st.pbot || st.pbot.season !== st.season) st.pbot = { season: st.season, active: false, built: false, progress: 0 }; return st.pbot; };
+  C.pbot = () => { const st = G.state; if (!st.pbot ||
+        st.pbot.season !== st.season) st.pbot = { season: st.season, active: false, built: false, progress: 0 }; return st.pbot; };
   C.pbotBuilt = () => !!(G.state.pbot && G.state.pbot.season === G.state.season && G.state.pbot.built);
   C.pbotCost = () => Math.round(D.PBOT.partShare * Object.keys(G.state.robot.used || {}).reduce((a, id) => a + G.state.robot.used[id] * D.part(id).price, 0) / 10) * 10;
   C.pbotWork = () => D.PBOT.hoursBase + D.PBOT.hoursPerLevel * D.SUBS.reduce((a, x) => a + G.state.robot.subs[x.id].level, 0);

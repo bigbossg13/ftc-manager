@@ -1,6 +1,6 @@
 {
   "name": "ftc-manager",
-  "version": "0.33.0",
+  "version": "0.32.1",
   "private": true,
   "description": "A lightweight management game about running a FIRST Tech Challenge style robotics team. Open index.html to play.",
   "scripts": {

@@ -8,7 +8,8 @@
   C.hours = function () {
     const st = G.state;
     const H = D.HOURS, n = st.students.length;
-    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase + (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : st.light ? -D.LIGHT_WEEK.hours : 0);
+    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase +
+      (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : st.light ? -D.LIGHT_WEEK.hours : 0);
     return Math.max(0, base + (st.hoursMod || 0) - C.fllHours() - C.bteamHours() - C.oaHours());
   };
   C.used = () => Object.values(G.state.alloc).reduce((a, b) => a + b, 0);
@@ -48,12 +49,14 @@
   C.fillIdle = function () {
     const st = G.state, before = C.used();
     const free = () => C.hours() - C.used();
-    const finish = (id, left) => { if (free() > 0 && !C.locked(id) && left > 0) { const want = Math.ceil(left / C.eff(id)) - (st.alloc[id] || 0); if (want > 0) C.setAlloc(id, Math.min(want, free())); } };
+    const finish = (id, left) => { if (free() > 0 && !C.locked(id) && left > 0) { const want = Math.ceil(left / C.eff(id)) - (st.alloc[id] || 0);
+          if (want > 0) C.setAlloc(id, Math.min(want, free())); } };
     D.SUBS.forEach((x) => { const r = st.robot.subs[x.id]; if (r.active) finish(x.id, C.levelWork(x.id) - r.progress); });
     if (st.pbot && st.pbot.active && st.pbot.season === st.season) finish('pbot', C.pbotWork() - C.pbot().progress);
     if (C.inPre() && C.offBot().active) finish('offbot', C.offBotWork() - C.offBot().progress);
     D.SUMMER.forEach((P) => { const x = (st.summer || {})[P.id]; if (x && x.active && !x.done) finish('sp_' + P.id, P.hours - x.progress); });
-    Object.keys(st.alloc).forEach((k) => { const sk = C.skillOf(k); if (sk && st.alloc[k] > 0 && !C.maxed(sk.id)) finish(k, C.skillHours(sk.id) - (C.tree().progress[sk.id] || 0)); });
+    Object.keys(st.alloc).forEach((k) => { const sk = C.skillOf(k);
+        if (sk && st.alloc[k] > 0 && !C.maxed(sk.id)) finish(k, C.skillHours(sk.id) - (C.tree().progress[sk.id] || 0)); });
     const add = (id, h) => { if (free() > 0 && !C.locked(id) && h > 0) C.setAlloc(id, Math.min(h, free())); };
     if (!C.inPre()) {
       if (C.avgWear() >= 15) add('maintain', 10);
@@ -73,7 +76,8 @@
     outreach: { pit: 0.15, camera: 0.1 }, fundraise: { pit: 0.15 }, training: {},
   };
   /** Equipment bonus for a job, as a fraction (0.25 = +25%). */
-  C.facBonus = (id) => Object.keys(FAC[id] || {}).reduce((a, f) => a + (G.state.facilities[f] ? FAC[id][f] : 0), 0) + (C.kitActive() ? D.FIELD_KITS[G.state.fieldKit.type].bonus[id] || 0 : 0) + (C.pbotBuilt() ? D.PBOT[id] || 0 : 0);
+  C.facBonus = (id) => Object.keys(FAC[id] || {}).reduce((a, f) => a + (G.state.facilities[f] ? FAC[id][f] : 0), 0) +
+    (C.kitActive() ? D.FIELD_KITS[G.state.fieldKit.type].bonus[id] || 0 : 0) + (C.pbotBuilt() ? D.PBOT[id] || 0 : 0);
   C.actSkill = (id) => (id === 'offbot' || id === 'pbot' ? 'mech' : C.summerOf(id) ? C.summerOf(id).skill : C.skillOf(id) ? D.BRANCH_SKILL[C.skillOf(id).branch] : D.sub(id) ? D.sub(id).skill : D.ACTS.find((a) => a.id === id).skill);
   /** Efficiency: how much progress one assigned hour makes (1.0 = one standard hour). */
   C.eff = function (id) {
@@ -182,7 +186,8 @@
           if (first) {
             const next = D.SKILLS.filter((x) => x.req === k.id).map((x) => x.name);
             C.news('The team has learned ' + k.name + '. ' + k.desc);
-            C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : '') + (k.max > 1 ? ' Keep studying it to reach level 2.' : ''));
+            C.mail('Team captain', 'New skill: ' + k.name, k.desc + (next.length ? ' This opens up ' + next.join(' and ') + '.' : '') +
+              (k.max > 1 ? ' Keep studying it to reach level 2.' : ''));
           } else C.news(k.name + ' reaches level ' + C.lvl(k.id) + ': its effect is now ×' + C.power(k.id) + '.');
         }
       } else if (C.summerOf(id)) {
@@ -192,7 +197,8 @@
       } else if (id === 'pbot') {
         const b = C.pbot();
         b.progress += p;
-        if (b.progress >= C.pbotWork()) { b.built = true; b.active = false; st.alloc[id] = 0; C.news('The practice robot is finished: drivers practise on it and testing runs on it, so the competition robot stays fresh.'); }
+        if (b.progress >= C.pbotWork()) { b.built = true; b.active = false; st.alloc[id] = 0;
+            C.news('The practice robot is finished: drivers practise on it and testing runs on it, so the competition robot stays fresh.'); }
       } else if (id === 'offbot') {
         const b = C.offBot();
         b.progress += p;

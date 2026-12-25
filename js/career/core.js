@@ -57,7 +57,8 @@
   function makeMentors() {
     return Object.keys(D.MENTOR_AREAS).map((area) => {
       const skill = U.rint(1, 5);
-      return { id: _.newId('m'), name: personName(), bg: U.pick(D.MENTOR_BG), area, skill, minRep: Math.max(0, skill * 13 - 14 + U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
+      return { id: _.newId('m'), name: personName(), bg: U.pick(D.MENTOR_BG), area, skill, minRep: Math.max(0, skill * 13 - 14 +
+            U.rint(-4, 4)), cost: 100 + skill * 110 + U.rint(-3, 3) * 10 };
     });
   }
   /** The mentor market opens twice a year, in May and at kickoff in September:
@@ -94,7 +95,8 @@
     if (!st.lastRobot) st.offGame = st.offGame || U.pick(D.SIM).id;
     C.autoDriveTeam();
     const goal = D.GOALS[st.goal];
-    C.mail('School board', 'Season goal', 'This year the board expects the team to: ' + goal.text.charAt(0).toLowerCase() + goal.text.slice(1) + '. Meeting it earns a ' + U.money(goal.grant) + ' grant.');
+    C.mail('School board', 'Season goal', 'This year the board expects the team to: ' + goal.text.charAt(0).toLowerCase() + goal.text.slice(1) +
+      '. Meeting it earns a ' + U.money(goal.grant) + ' grant.');
   }
   C.inPre = () => G.state.period === 'pre';
   C.dateLabel = () => (C.inPre() ? D.MONTHS[G.state.month] : 'Week ' + G.state.week);
@@ -140,7 +142,8 @@
       ledger: { income: 0, spent: 0 }, pitched: false, review: null, goal: 0, modal: null,
       program: { tier: diff.veteran ? 2 : 0 }, bteam: null, alumni: [],
     });
-    [9, 9, 10, 10, 10, 11, 11, 12, 9, 10, 11, 12].slice(0, diff.roster).forEach((g) => st.students.push(student(g, 14 + (g - 9) * 5 + diff.skill, 34 + (g - 9) * 7 + diff.skill)));
+    [9, 9, 10, 10, 10, 11, 11, 12, 9, 10, 11, 12].slice(0, diff.roster).forEach((g) => st.students.push(student(g, 14 + (g - 9) * 5 + diff.skill, 34 +
+          (g - 9) * 7 + diff.skill)));
     (diff.facilities || []).forEach((f) => { st.facilities[f] = true; });
     st.research = { current: null, progress: {}, done: {} };
     // An established program has last year's robot to take to offseason events.

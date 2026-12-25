@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 // Scripts that draw or wire up the page: not needed (and not loadable) in Node.
-const BROWSER_ONLY = /^js\/(ui\.js|ui\/|matchview\.js)/;
+const BROWSER_ONLY = /^js\/(ui\/|matchview\.js)/;
 
 module.exports = function load() {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
