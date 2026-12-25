@@ -281,6 +281,7 @@
       cal.done = true; cal.summary = s;
       C.news(ev.name + ': ' + s.record + ', now ranked ' + s.rank + ' of ' + s.of + ' in the league.');
       C.checkAchievements(ev, s);
+      _.eventDreams(ev, s);
       st.event = null;
       return;
     }
@@ -307,7 +308,7 @@
     s.awards.forEach((a) => { rep += a === 'Inspire Award' ? 3 : 2; });
     if (s.rank <= s.of / 4) rep += 1;
     C.rep(rep * mult);
-    st.morale = U.clamp(st.morale + (rep ? 4 + rep : -4), 5, 100);
+    if (rep) st.morale = U.clamp(st.morale + 4 + rep, 5, 100); else C.moraleHit(4);
     if (s.seed > 0) st.flags[{ qual: 'playoffsQ', league: 'playoffsQ', regional: 'playoffsR', worlds: 'playoffsW' }[ev.type]] = true;
     if (ev.type === 'worlds' && s.result === 'Winning Alliance') st.flags.wonWorlds = true;
     if (ev.type === 'worlds' && (s.divisionWin || s.result === 'Winning Alliance' || s.awards.length)) st.flags.honourW = true;
@@ -410,6 +411,7 @@
     cal.done = true; cal.summary = s;
     C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + (s.awards.length ? ', ' + s.awards.join(' + ') : '') + '.');
     C.checkAchievements(ev, s);
+    _.eventDreams(ev, s);
     st.event = null;
   };
 

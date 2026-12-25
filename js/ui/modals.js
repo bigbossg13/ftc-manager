@@ -50,6 +50,7 @@
         (r.fade ? '<p class="muted">Last year\'s results fade over the summer: reputation −' + r.fade + '. A program has to keep earning its name.</p>' : '') +
         '<p>Income ' + U.money(r.income) + ' · Spent ' + U.money(r.spent) + '</p>' +
         '<p>' + (r.graduating.length ? 'Graduating: ' + r.graduating.map(e).join(', ') + '.' : 'Nobody graduates this year.') + '</p>' +
+        ((r.dreams || []).length ? '<ul class="dreams">' + r.dreams.map((d) => '<li>' + (d.done ? '💛' : '🤍') + ' <b>' + e(d.name) + '</b> <span class="muted">' + e(d.text) + (d.done ? '' : ' (never happened)') + '</span></li>').join('') + '</ul>' : '') +
         (r.graduating.length && r.knowhow && D.SKILLS.some((k) => C.has(k.id)) ? '<p class="muted">Know-how at risk as they leave (chance each learned skill slips a level): ' +
           Object.keys(D.BRANCHES).map((b) => { const x = r.knowhow[D.BRANCH_SKILL[b]] || 0; return D.BRANCHES[b] + ' <b class="' +
               (x >= 0.3 ? 'bad' : '') + '">' + Math.round(x * 100) + '%</b>'; }).join(' · ') + '. Mentors in a branch and a strong portfolio lower it.</p>' : '') +

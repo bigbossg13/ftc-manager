@@ -11,6 +11,7 @@
     if (st.event || st.phase === 'review') return 'blocked';
     if (C.pending()) return 'inbox';
     _.applyWork();
+    _.studentTurn();
     // Multi-turn projects keep their hours; one-off jobs are planned afresh each turn.
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
@@ -161,6 +162,7 @@
     const st = G.state, goal = D.GOALS[st.goal];
     const met = !!st.flags[goal.id] || (st.goal === 0 && st.flags.qualRegional);
     st.review = { goal: goal.text, met, grant: met ? goal.grant : 0, rep: met ? 6 : st.goal >= 3 ? D.REP.missTop : -3, fade: C.repFade(),
+      dreams: st.students.filter((s) => s.grade >= 12 && s.dream).map((s) => ({ name: s.name, text: C.dreamText(s), done: s.dream.done })),
       graduating: st.students.filter((s) => s.grade >= 12).map((s) => s.name), knowhow: C.knowhowRisk(),
       events: st.calendar.filter((c) => c.done).map((c) => ({ name: c.name, s: c.summary })),
       income: st.ledger.income, spent: st.ledger.spent, champion: !!st.flags.wonWorlds, inspire: !!st.flags.inspireWorlds,
@@ -190,7 +192,9 @@
     if (r.fade) { G.state.team.rep = Math.max(0, G.state.team.rep - r.fade); }
     st.ledger = { income: 0, spent: 0 };
     const forgotten = r.graduating.length ? _.loseKnowhow(r.knowhow || C.knowhowRisk()) : [];
-    _.graduate(st, st.students.filter((s) => s.grade >= 12));
+    const seniors = st.students.filter((s) => s.grade >= 12);
+    _.farewell(seniors);
+    _.graduate(st, seniors);
     st.students = st.students.filter((s) => s.grade < 12);
     st.students.forEach((s) => { s.grade++; });
     const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) +
@@ -229,6 +233,7 @@
     const salvaged = [];
     Object.keys(st.robot.used || {}).forEach((id) => { const n = Math.floor(st.robot.used[id] * D.SALVAGE);
         if (n) { st.inventory[id] = (st.inventory[id] || 0) + n; salvaged.push(n + ' ' + D.part(id).name); } });
+    _.meet();
     st.season++; st.year++; st.phase = 'play'; st.kickoff = false; st.review = null;
     st.flags = {}; st.alloc = {}; st.overtime = false; st.light = false; st.pitched = false;
     st.awards = { portfolio: 0, outreach: Math.round(st.awards.outreach * 0.3) };

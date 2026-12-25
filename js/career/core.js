@@ -156,6 +156,7 @@
       st.order = [g.id];
       st.year = g.year || 2026;
     } else st.order = D.REAL.map((g) => g.id);
+    _.meet();
     setupSeason(st);
     if (opts.profile) {
       st.real = { desc: opts.profile.desc, level: opts.profile.level };
@@ -163,6 +164,9 @@
     } else C.news('Team ' + st.team.number + ' ' + st.team.name + ' is founded. Kickoff is in September.');
     return st;
   };
+
+  /** Bring a career saved by an earlier version up to date with what has been added since. */
+  C.upgradeSave = function () { if (G.state) _.meet(); };
 
   /* Shared with the other career files. */
   Object.assign(_, { SKILLS, freshRobot, openMentorMarket, personName, setupSeason, student });

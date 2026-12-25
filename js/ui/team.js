@@ -5,10 +5,17 @@
   const { bar, btn, e, pips, tip } = G.UI.kit;
 
   /* ---------- Students and mentors ---------- */
+  /** A student's traits, dream and friend, under their name. */
+  function personality(s) {
+    const mate = C.friendOf(s);
+    return '<div class="traits">' + (s.traits || []).map((id) => { const t = D.trait(id); return '<span class="trait" title="' + e(t.desc) + '" data-tip="' + e(t.name + '\n' + t.desc) + '">' + t.name + '</span>'; }).join('') + '</div>' +
+      (s.dream ? '<div class="muted">' + (s.dream.done ? '<span class="good">✓ Dream come true:</span> ' : 'Dream: ') + e(C.dreamText(s)) + '</div>' : '') +
+      (mate ? '<div class="muted">Best friend: ' + e(mate.name) + '</div>' : '');
+  }
   function team(part) {
-    const st = G.state, dt = st.driveTeam;
+    const st = G.state, dt = st.driveTeam, chem = C.driveChemistry();
     const rows = st.students.slice().sort((a, b) => b.grade - a.grade).map((s) =>
-      '<tr><td><b>' + e(s.name) + '</b></td><td>Grade ' + s.grade + (s.grade === 12 ? ' <span class="tag">senior</span>' : '') + '</td>' +
+      '<tr><td style="min-width:190px"><b>' + e(s.name) + '</b>' + personality(s) + '</td><td>Grade ' + s.grade + (s.grade === 12 ? ' <span class="tag">senior</span>' : '') + '</td>' +
       ['mech', 'soft', 'drive', 'biz'].map((k) => '<td><span class="num">' + Math.round(s[k]) + '</span>' + bar(s[k]) + '</td>').join('') +
       '<td class="right"><select data-c="role" data-v="' + s.id + '"><option value="">-</option>' +
       C.ROLES.map((r) => '<option value="' + r + '"' + (dt[r] === s.id ? ' selected' : '') + '>' + C.ROLE_NAMES[r] + '</option>').join('') +
@@ -45,9 +52,10 @@
     const studentCards = '<div class="grid">' + moraleCard + '<div class="card c12"><h3>Students (' + st.students.length + ') · drive team rating ' +
       C.driverSkill() + '</h3><div class="scroll"><table><tr><th>Name</th><th>Year</th><th>Mechanical</th><th>Software</th><th>Driving</th><th>Business</th><th class="right">Drive team</th></tr>' +
       rows + '</table></div>' +
+      (chem.notes.length ? '<p style="margin:8px 0 0">Chemistry behind the controls: <b class="' + (chem.total < 0 ? 'bad' : 'good') + '">' + (chem.total < 0 ? '−' : '+') + Math.abs(chem.total) + '</b> <span class="muted">(' + chem.notes.join(', ') + ')</span></p>' : '') +
       (C.coachMentor() ? '<p style="margin:8px 0 0"><b>Drive coach: ' + e(C.coachMentor().name) + ' (mentor, rating ' +
         C.mentorCoachSkill(C.coachMentor()) + ').</b></p>' : '') +
-      tip('The drive team is a driver, operator, drive coach and human player. The drive coach can be an adult mentor instead of a student (use "Make drive coach" on the Mentors tab): a Drive Coach mentor is the best choice, and the student it frees joins the event crew. The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits.') + '</div>' +
+      tip('The drive team is a driver, operator, drive coach and human player. The drive coach can be an adult mentor instead of a student (use "Make drive coach" on the Mentors tab): a Drive Coach mentor is the best choice, and the student it frees joins the event crew. The six best students in a skill set the pace for that kind of work. Seniors graduate at the end of the season; outreach and reputation bring in recruits. Every student has a trait or two (hover for what it does), a dream and maybe a best friend. Best friends on the drive team add ' + D.FRIENDS.drive + ' to its rating. When a dream comes true the student grows and morale rises; seniors who leave without theirs, and friends left behind, cost a little morale.') + '</div>' +
       '</div>';
     const mentorCards = '<div class="grid"><div class="card c6"><h3>Mentors (' + st.mentors.length + ' / ' + C.mentorSlots() + ')</h3>' +
       (mentors ? '<table>' + mentors + '</table>' : '<p class="muted">No mentors yet. Volunteers speed up work in their area.</p>') +

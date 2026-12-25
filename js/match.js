@@ -159,7 +159,7 @@
     // Fouls: drivers who push or lack practice commit more, and a worn robot sheds parts on the field.
     // Defending means contact: pinning and protected-zone fouls come with it.
     const contact = r.state === 'defend' && r.blocking ? 0.45 * (1.3 - pf.driver / 100) : 0;
-    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100 + contact) * risk) {
+    if (!auto && r.state !== 'done' && rng() < (DT / T.total) * (0.32 - 0.27 * pf.driver / 100 + 0.1 * (pf.wear || 0) / 100 + contact) * risk * (pf.fouls || 1)) {
       const major = rng() < (pace === 'push' ? 0.25 : 0.1), pts = major ? T.major : T.penalty;
       m.score[1 - r.side].pen += pts;
       log(m, r.side, (major ? 'Major penalty on ' : 'Penalty on ') + r.num +

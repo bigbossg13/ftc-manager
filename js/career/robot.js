@@ -41,11 +41,11 @@
     const pit = st.event ? C.pitBonus() : 0;
     const hotel = st.event && st.event.type === 'worlds' ? C.hotelFx().driver : 0;
     if (st.event && st.event.type === 'offseason') { const b = C.offRobotPerf();
-        return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill() }); }
+        return Object.assign({}, b, { rel: Math.min(99, b.rel + pit), driver: C.driverSkill(), fouls: C.foulRate() }); }
     const w = (id) => Math.max(12, C.stat(id) - C.wearStatLoss(id));
     return { speed: w('drive'), intake: w('intake'), scorer: w('scorer'), endgame: w('endgame'),
       auto: w('software'), wear: C.avgWear(), rel: U.clamp(Math.round(G.state.robot.rel + pit +
-          (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100) };
+          (st.event ? 3 * C.power('wiring') : 0) - C.wearRelLoss()), 20, 99), driver: U.clamp(C.driverSkill() + hotel, 5, 100), fouls: C.foulRate() };
   };
 
   /* ---------- Parts and the shop ---------- */
@@ -157,7 +157,7 @@
     const st = G.state, s = st.robot.subs[subId], k = D.sub(subId).skill;
     const know = Math.min(7, st.knowledge[subId + ':' + s.concept] || 0);
     const exp = U.clamp(0.06 * know + C.mentorBonus(k) + C.skillAvg(k) / 250 + 0.1 * C.power('cad'), 0, 0.8);
-    return D.SLIP.chance * (D.EFFORT[s.effort] || D.EFFORT.std).slip * (1 - exp);
+    return D.SLIP.chance * (D.EFFORT[s.effort] || D.EFFORT.std).slip * (1 - exp) * Math.max(0.5, 1 - C.traitTotal('slip'));
   };
   function maybeSlip(subId) {
     const st = G.state, s = st.robot.subs[subId];

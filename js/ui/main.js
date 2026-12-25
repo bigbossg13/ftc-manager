@@ -80,7 +80,8 @@
             12345, 1, 99999), difficulty: real ? 'normal' : UI.diff, profile: real ? UI.real.profile : null, mode: UI.mode, region: UI.region, game: UI.game });
       UI.tab = 'hq';
     },
-    continue() { if (G.load()) UI.tab = G.state.event ? 'event' : 'hq'; },
+    continue() { if (G.load()) C.upgradeSave();
+      if (G.state) UI.tab = G.state.event ? 'event' : 'hq'; },
     exportSave() {
       const text = G.exportSave();
       if (!text) return false;
@@ -212,6 +213,7 @@
       f.text().then((text) => {
         const why = G.importSave(text);
         if (why) { alert(why); return; }
+        C.upgradeSave();
         V.stop(); Object.assign(UI, { need: null, live: null, result: null, note: null });
         UI.tab = G.state.event ? 'event' : 'hq';
         UI.render();

@@ -12,7 +12,8 @@
       const s = st.students.find((x) => x.id === dt[role]); return s ? s.drive : 10;
     };
     const skill = val('driver') * 0.5 + val('operator') * 0.25 + val('coach') * 0.15 + val('human') * 0.1;
-    return Math.round(U.clamp(0.45 * skill + 0.45 * st.practice + 40 * C.mentorBonus('drive') + 5 + 6 * C.power('assist') + 5 * C.power('strategy'), 5, 100));
+    return Math.round(U.clamp(0.45 * skill + 0.45 * st.practice + 40 * C.mentorBonus('drive') + 5 + 6 * C.power('assist') + 5 * C.power('strategy') +
+      C.driveChemistry().total, 5, 100));
   };
   C.ROLES = ['driver', 'operator', 'coach', 'human'];
   C.ROLE_NAMES = { driver: 'Driver', operator: 'Operator', coach: 'Drive Coach', human: 'Human Player' };
@@ -50,7 +51,7 @@
   /** Hand the drive coach role back to the best free student. */
   C.clearMentorCoach = function () { if (!C.coachLocked() && C.isMentorRef(G.state.driveTeam.coach)) { G.state.driveTeam.coach = null; C.autoDriveTeam(); } };
   C.autoDriveTeam = function () {
-    const st = G.state, dt = st.driveTeam, by = st.students.slice().sort((a, b) => b.drive - a.drive);
+    const st = G.state, dt = st.driveTeam, by = st.students.slice().sort((a, b) => C.driveValue(b) - C.driveValue(a));
     C.ROLES.forEach((role) => {
       if (st.students.some((s) => s.id === dt[role])) return;
       if (role === 'coach' && C.coachMentor()) return;
@@ -130,7 +131,7 @@
     return true;
   };
   /** Scouting accuracy, 0-100: more scouts and the Match Scouting skill see more clearly. */
-  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting') + C.pitFx().scout, 0, 100);
+  C.scoutAccuracy = (scouts) => U.clamp(25 + 7 * (scouts == null ? C.eventScouts() : scouts) + 25 * C.power('scouting') + C.pitFx().scout + C.crewTrait('scout'), 0, 100);
   /** Reliability gained at an event from students keeping the robot running. */
-  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0) + C.pitFx().rel;
+  C.pitBonus = () => Math.round((C.crewPool() - C.eventScouts()) * 1.5) + (G.state.facilities.batteries ? 2 : 0) + C.pitFx().rel + C.crewTrait('pit');
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);

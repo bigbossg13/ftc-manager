@@ -85,7 +85,7 @@
     const fac = C.facBonus(id);
     const skill = k ? C.skillAvg(k) : 50;
     const boost = D.SKILL_EFF[id] ? D.SKILL_EFF[id][1] * C.power(D.SKILL_EFF[id][0]) : 0;
-    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) : 0)) * (1 + fac) * (1 + boost) * C.moraleEff();
+    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) + C.traitEff(k) : 0)) * (1 + fac) * (1 + boost) * C.moraleEff();
   };
   /** What one hour of each side activity produces. */
   C.RATE = { test: 0.53, practice: 0.59, portfolio: 0.35, outreach: 0.35, maintain: 8 };
@@ -147,7 +147,7 @@
   function grow(k, amount) {
     const s = U.pick(G.state.students);
     const key = k || U.pick(_.SKILLS);
-    s[key] = Math.min(100, s[key] + amount);
+    s[key] = Math.min(100, s[key] + amount * (C.hasTrait(s, 'quick') ? 2 : 1));
   }
   function applyWork() {
     const st = G.state;

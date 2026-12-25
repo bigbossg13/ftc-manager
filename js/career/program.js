@@ -104,7 +104,7 @@
   function graduate(st, seniors) {
     seniors.forEach((s) => {
       const best = _.SKILLS.slice().sort((a, b) => s[b] - s[a])[0];
-      C.alumni().push({ name: s.name, year: st.year + 1, best, level: s[best], drove: C.ROLES.some((r) => st.driveTeam[r] === s.id) });
+      C.alumni().push({ name: s.name, year: st.year + 1, best, level: s[best], drove: C.ROLES.some((r) => st.driveTeam[r] === s.id), happy: !!(s.dream && s.dream.done) });
     });
   }
   /** Each season some alumni come back into the program's story. */
@@ -189,7 +189,7 @@
   }
 
   /* ---------- Sponsors, equipment and vendor products ---------- */
-  C.pitchChance = (o) => U.clamp(0.55 + (G.state.team.rep - o.minRep) / 35 + (C.skillAvg('biz') - 30) / 250 + 0.15 * C.power('deck') + (o.alum ? 0.3 : 0), 0.05, 0.95);
+  C.pitchChance = (o) => U.clamp(0.55 + (G.state.team.rep - o.minRep) / 35 + (C.skillAvg('biz') - 30) / 250 + Math.min(0.15, C.traitTotal('pitch')) + 0.15 * C.power('deck') + (o.alum ? 0.3 : 0), 0.05, 0.95);
   C.pitch = function (i) {
     const st = G.state, o = st.offers[i];
     if (!o || st.pitched) return null;
