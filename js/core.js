@@ -1,7 +1,7 @@
 /* FTC Manager — core: namespace, RNG, helpers, save system */
 (function (root) {
   'use strict';
-  const G = (root.FTC = { VERSION: '0.32.1' });
+  const G = (root.FTC = { VERSION: '0.33.0' });
   const SAVE_KEY = 'ftc-manager-save-v4';
 
   /** Small seeded PRNG (mulberry32). Returns a function producing floats in [0,1). */
@@ -47,23 +47,34 @@
   U.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const store = () => { try { return root.localStorage || null; } catch (e) { return null; } };
+  /* Careers are kept in numbered slots. Slot 1 uses the key from before there were several. */
+  G.SLOTS = 3;
+  G.slot = 1;
+  const slotKey = (n) => SAVE_KEY + (n > 1 ? '-' + n : '');
+  const readSlot = function (n) {
+    const s = store();
+    try {
+      const st = JSON.parse((s && s.getItem(slotKey(n))) || 'null');
+      return st && st.v === 4 ? st : null;
+    } catch (e) { return null; }
+  };
   G.save = function () {
     const s = store();
     if (!s || !G.state) return false;
-    try { s.setItem(SAVE_KEY, JSON.stringify(G.state)); return true; } catch (e) { return false; }
+    try { s.setItem(slotKey(G.slot), JSON.stringify(G.state)); return true; } catch (e) { return false; }
   };
-  G.load = function () {
-    const s = store();
-    if (!s) return false;
-    try {
-      const raw = s.getItem(SAVE_KEY);
-      if (!raw) return false;
-      const st = JSON.parse(raw);
-      if (!st || st.v !== 4) return false;
-      G.state = st;
-      return true;
-    } catch (e) { return false; }
+  /** Load a slot and make it the one being played. */
+  G.load = function (n) {
+    const st = readSlot(n || G.slot);
+    if (!st) return false;
+    G.slot = n || G.slot;
+    G.state = st;
+    return true;
   };
+  /** What is in each slot: [{ slot, st }], st null when it is empty. */
+  G.careers = () => Array.from({ length: G.SLOTS }, (_, i) => ({ slot: i + 1, st: readSlot(i + 1) }));
+  /** The first empty slot, or 0 when they are all taken. */
+  G.freeSlot = () => (G.careers().find((x) => !x.st) || { slot: 0 }).slot;
   /** The career as a file: the save wrapped with a marker so a stray JSON file is not mistaken for one. */
   G.exportSave = function () {
     if (!G.state) return null;
@@ -80,6 +91,5 @@
     G.save();
     return '';
   };
-  G.hasSave = function () { const s = store(); try { return !!(s && s.getItem(SAVE_KEY)); } catch (e) { return false; } };
-  G.wipe = function () { const s = store(); if (s) s.removeItem(SAVE_KEY); };
+  G.wipe = function (n) { const s = store(); if (s) s.removeItem(slotKey(n || G.slot)); };
 })(typeof window !== 'undefined' ? window : globalThis);

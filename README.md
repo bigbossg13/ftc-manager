@@ -23,6 +23,14 @@ The game autosaves to the browser's local storage.
 - **Scouting.** At events, students off the drive team are split between scouting and the pit. Scouts rate other teams and recommend alliance picks; pit crew add reliability. Notes on teams you have seen earlier in the season carry over at half weight. When another captain picks you, you can accept or decline; a team that declines can't be picked by anyone else at that event, but can still become a captain.
 - **Wear and maintenance.** Matches and driving practice wear the robot out, and higher-level mechanisms have more to wear. Wear costs reliability, and heavy wear costs performance too. Maintenance hours repair the most worn subsystem first and use a spare part now and then; an upgrade replaces half the wear on its subsystem.
 - **Inspection and penalties.** Each event starts with robot inspection. An upgrade finished the week before, a half-built project, low reliability or heavy wear raise the risk of missing the first match or two; the HQ shows the risk when an event is close. In matches, pushing and worn robots draw more fouls, and some are major penalties worth 30 points.
+- **Students are people.** Everyone has a trait or two (clutch drivers, hotheads, shop rats, born teachers), a dream for before they graduate and maybe a best friend. Traits change how the team drives, builds and pitches, friends on the drive team play better together, and a dream come true lifts everyone.
+- **Rivals.** Two regional teams keep a history with you: head-to-head record, a rivalry that heats up with every match, and an eye on your mentors and sponsors. Beating them in a grudge match is worth more, losing hurts more, and they work to keep up with you every summer.
+- **Season scouting.** What every team really scored per match this season (points, autonomous, endgame, breakdowns), a forecast of the final standings at events, win odds for each match, and partners who get better with you the more you play together.
+- **Practice day.** A few blocks before your first match to spend on practice matches, autonomous, pit repairs, scouting or rehearsing the interview.
+- **Judging interviews.** Pick two students and answer three questions. Answers your program can back up land, ones it can't fall apart, and the score moves you up or down for every judged award except Compass.
+- **Invest.** Move the team from a borrowed room up to a community robotics center, give senior scholarships, keep a struggling team going or host an invitational. Equipment and buildings have upkeep, billed every summer and listed on the Budget page.
+- **Rival difficulty.** Relaxed, Standard, Tough or Brutal, set separately from your own starting situation.
+- **Three career slots and recap cards.** Switch careers from the main menu, and save or share any season, or the whole career, as an image.
 - **Program growth.** The program climbs four tiers (garage club, school team, established program, flagship program) as it piles up seasons, reputation, season goals met and banners. Each tier pays school funding every season and allows a bigger roster. From the school-team tier you can run a **B team**: it costs money and coaching hours, plays the autumn qualifier on its own, can hang its own banners and sends two trained students up each season.
 - **Alumni network.** Graduates are remembered on the Program page. Years later some come back as mentors at a discount, volunteer as judges, found companies that sponsor you, run fund drives, or coach a rival team.
 - **Save files.** Download your career as a file from the How to play page and load it from there or from the main menu, to back it up or move it to another browser.
@@ -42,7 +50,7 @@ The game autosaves to the browser's local storage.
 - **Build styles and setbacks.** Each upgrade is built Rush (fewer hours, bigger reliability hit, more wear and setbacks), Standard or Thorough (more hours, barely touches reliability, +1 to the stat). Projects can hit setbacks that add rework; experience, mechanical skill, mentors and CAD make them rarer. A **practice robot** (half the parts on the robot so far) makes driver practice and testing go further and stops practice wearing the competition robot.
 - **Reputation fades.** Each summer reputation loses a quarter of whatever is above 20, gains shrink near the top, and the highest goal asks for a division win or judged award at Worlds.
 - **Worlds hotel and pit spots.** Qualifying for Worlds opens hotel booking: walking distance (sells out in two weeks) helps the drive team, the airport hotel hurts it, and prices climb every week you wait. At events, teams with an outreach record pick their pit spot (by the queue for faster fixes, by the stands for scouting, or a quiet corner); others are assigned one.
-- **Achievements** (21, kept across careers in this browser) and **trend charts** of reputation, budget and robot strength on the History page.
+- **Achievements** (25, kept across careers in this browser) and **trend charts** of reputation, budget and robot strength on the History page.
 - **Quality of life.** A Fill button hands out idle hours sensibly, the inbox filters decisions from notices, and hovering a team or playoff alliance shows its record, scouting and strength.
 - **Robot design.** Five subsystems (drivetrain, intake, scoring mechanism, endgame, software), each with three design concepts that trade cost and build time against their ceiling. Experience with a concept carries into later seasons.
 - **Build lead's advice.** In the offseason, the Build screen suggests the summer's next steps (the offseason robot, the drivetrain, skills, summer projects, fundraising, a field kit, stocking up on parts). In season, it recommends what to work on next. It simulates practice matches against teams like the ones at your next event, with and without each upgrade, more testing or more practice, and ranks them by points gained per hour of work. It also flags projects that won't finish in time, scoring thresholds you're close to, concepts that top out too low and a better match-plan scoring focus, with one-click buttons to act.
@@ -62,15 +70,15 @@ Plain JavaScript, HTML and CSS. No framework, no build step.
 | File | Purpose |
 | --- | --- |
 | `js/core.js` | Namespace, seeded RNG, helpers, save system |
-| `js/data.js` | Season games, design concepts, facilities, names |
+| `js/data.js`, `js/data/` | Season games, design concepts, facilities, names; and by topic: `people` (traits, dreams), `money` (buildings, giving back), `rivals`, `judging` |
 | `js/world.js` | Rival teams and how they develop |
 | `js/match.js` | Match engine (used for live, quick-sim and rival matches) |
 | `js/event.js` | Schedule, rankings, alliance selection, playoffs, awards |
 | `js/advice.js` | The build lead's in-season recommendations |
-| `js/career/` | The career, by topic: `core` (state, new career and season), `robot`, `skills`, `team`, `work` (hours and the week's work), `program` (tiers, sponsors, B team, alumni, FLL), `events`, `inbox`, `season` (the turn, achievements, season review) |
+| `js/career/` | The career, by topic: `core` (state, new career and season), `robot`, `skills`, `team`, `students` (traits, dreams, friends), `rivals` (and partners and the scouting log), `invest`, `judging` (and practice day), `work` (hours and the week's work), `program` (tiers, sponsors, B team, alumni, FLL), `events`, `inbox`, `season` (the turn, achievements, season review) |
 | `js/matchview.js` | Live match canvas |
 | `js/realteam.js` | Looks up a real team on FTCScout and builds its starting situation |
-| `js/ui/` | The screens: `kit` (shared HTML builders), one file per section, and `main` (drawing and click handlers) |
+| `js/ui/` | The screens: `kit` (shared HTML builders), one file per section, `scouting`, `eventprep` and `recap` (the image card), and `main` (drawing and click handlers) |
 | `tools/smoke.js` | Headless autoplay for crash and balance checks |
 | `tools/check-actions.js`, `tools/check-realteam.js` | Check that every button has a handler, and the real-team starts |
 | `tools/load.js` | Loads the scripts `index.html` lists into Node, for the tools |
@@ -85,10 +93,10 @@ To check a change, run `npm install` once for the linter, then `npm test` (lint,
 node tools/smoke.js 5 6 league
 ```
 
-plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage. Add a starting situation and a region to test one, e.g. `node tools/smoke.js 5 3 qual normal romania`. A region sets the format itself.
+plays 5 careers of 6 seasons each (in a league region; use `qual` or omit for qualifiers) with a simple bot and prints results, score distributions and how often the bot reached each stage. Add a starting situation and a region to test one, e.g. `node tools/smoke.js 5 3 qual normal romania`, and after those a rival difficulty (`relaxed`, `standard`, `tough`, `brutal`). A region sets the format itself.
 
 `node tools/check-realteam.js` checks the real-team starting situations and starts a career from each.
 
 ## Ideas for later
 
-Scouting other teams' robots in detail, more season games, three-team alliances at big events.
+More season games, three-team alliances at big events.

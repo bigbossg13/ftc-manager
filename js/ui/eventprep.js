@@ -18,7 +18,7 @@
       tip('Use the blocks before your first match; whatever is left is lost once it starts. The same job again helps less each time.') + '</div>';
   }
 
-  const MARK = { strong: '<span class="good">They wrote that down.</span>', safe: '<span class="muted">Polite nods.</span>', weak: '<span class="bad">The follow-up question went badly.</span>' };
+  const MARK = { strong: '<b class="good">They wrote that down.</b>', safe: '<b class="muted">Polite nods.</b>', weak: '<b class="bad">The follow-up question went badly.</b>' };
   function interviewCard(ev) {
     if (!C.judged(ev)) return '';
     const st = G.state, iv = ev.interview, J = D.JUDGING, wrap = (body, hl) => '<div class="card' + (hl ? ' hl' : '') + '" style="margin-bottom:14px"><h3>Judging interview</h3>' + body + '</div>';

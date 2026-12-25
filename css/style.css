@@ -179,6 +179,8 @@ input.hrs { width: 58px; text-align: right; padding: 5px 6px; font-variant-numer
 .rivalry { border-left: 3px solid var(--accent); padding: 6px 10px; background: rgba(245, 126, 37, .08); border-radius: 0 8px 8px 0; }
 .answers { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
 .answers button { text-align: left; white-space: normal; }
+.modal.recap { max-width: 980px; width: 100%; }
+.recap canvas { width: 100%; height: auto; display: block; border-radius: 10px; }
 .help h2 { margin-top: 18px; } .help li { margin: 4px 0; }
 footer { max-width: 1180px; margin: 10px auto 30px; padding: 0 16px; color: var(--muted); font-size: 12px; }
 .node.part { border-color: #46c37b88; }

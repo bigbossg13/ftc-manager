@@ -100,6 +100,8 @@
       '. Meeting it earns a ' + U.money(goal.grant) + ' grant.');
   }
   C.inPre = () => G.state.period === 'pre';
+  /** The rival difficulty this career was started on. */
+  C.ai = () => D.AI[G.state.ai] || D.AI.standard;
   C.dateLabel = () => (C.inPre() ? D.MONTHS[G.state.month] : 'Week ' + G.state.week);
   C.turn = () => (C.inPre() ? 'month' : 'week');
   C.yearLabel = (y) => y + '-' + String((y + 1) % 100).padStart(2, '0');
@@ -130,7 +132,7 @@
     const region = D.homeRegion(opts.region) || null;
     const st = (G.state = {
       region: region ? region.id : null,
-      v: 4, seed: (opts.seed || Date.now()) >>> 0, difficulty: opts.difficulty,
+      v: 4, seed: (opts.seed || Date.now()) >>> 0, difficulty: opts.difficulty, ai: D.AI[opts.ai] ? opts.ai : 'standard',
       mode: opts.mode === 'single' ? 'single' : 'career', format: (region ? region.format : opts.format) === 'league' ? 'league' : 'qual', order: [],
       banners: [], compass: null, vendor: [], perks: {}, league: null,
       team: { name: opts.name || 'Robo Rookies', number: opts.number || 31415, rep: diff.rep, money: diff.money },
@@ -151,7 +153,7 @@
     st.lastRobot = diff.veteran ? { game: U.pick(D.SIM).id, perf: { speed: 72, intake: 70, scorer: 70, endgame: 66, auto: 64, rel: 86 } } : null;
     (diff.skills || []).forEach((id) => { st.research.done[id] = 1; });
     D.PARTS.forEach((p) => { st.inventory[p.id] = (D.STARTER_PARTS[p.id] || 0) * (diff.parts || 1); });
-    st.world = G.World.create(st.team.number, region ? region.strength : 0);
+    st.world = G.World.create(st.team.number, (region ? region.strength : 0) + C.ai().strength);
     if (st.mode === 'single') {
       const g = D.game(opts.game) || D.GAMES[0];
       st.order = [g.id];

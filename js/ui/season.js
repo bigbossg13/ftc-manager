@@ -62,7 +62,7 @@
     const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' +
         h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') +
         (h.inspire ? ' 🌟 World Inspire' : '') + (h.coachCompass ? ' 🧭 Coach Compass' : '') + '</td><td>' +
-        (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td></tr>').join('');
+        (h.met ? '<span class="good">Goal met</span>' : '<span class="muted">Goal missed</span>') + '</td><td class="right">' + btn('Recap', 'recap', h.season, { cls: 'small' }) + '</td></tr>').join('');
     const page = {
       season: () => '<div class="card c12"><h3>Season ' + st.season + ' (' + C.yearLabel(st.year) + ') calendar' +
       (C.region().id === 'home' ? '' : ' · ' + C.region().name + ' (' + (C.region().format === 'league' ? 'league' : 'qualifiers') + ', ' +
@@ -73,7 +73,7 @@
       offseason: () => offCard(),
       history: () => charts() + '<div class="card c12"><h3>Banners</h3>' +
       (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') +
-      '</div>' + (hist ? '<div class="card c12"><h3>Team history</h3><div class="scroll"><table>' + hist + '</table></div></div>' : ''),
+      '</div>' + (hist ? '<div class="card c12"><div class="row spread"><h3>Team history</h3>' + btn('Career recap', 'recap', 'career', { cls: 'small primary' }) + '</div><div class="scroll"><table>' + hist + '</table></div></div>' : ''),
     }[part || 'season'];
     return '<div class="grid">' + page() + '</div>';
   }

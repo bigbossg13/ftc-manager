@@ -55,11 +55,11 @@
           Object.keys(D.BRANCHES).map((b) => { const x = r.knowhow[D.BRANCH_SKILL[b]] || 0; return D.BRANCHES[b] + ' <b class="' +
               (x >= 0.3 ? 'bad' : '') + '">' + Math.round(x * 100) + '%</b>'; }).join(' · ') + '. Mentors in a branch and a strong portfolio lower it.</p>' : '') +
         (st.mode === 'single' ? '<div class="gamename">Grade: ' + r.grade + '</div><p class="muted">Single season complete.</p>' +
-          btn('Back to menu', 'endSingle', undefined, { cls: 'primary big' })
+          '<div class="row">' + btn('Back to menu', 'endSingle', undefined, { cls: 'primary big' }) + btn('Recap card', 'recap', st.season, { cls: 'big' }) + '</div>'
           : (st.season === D.CAREER_SEASONS ? '<p class="good">That completes the ' + D.CAREER_SEASONS +
             '-season career. You can keep playing: later seasons draw from all ten games.</p>' : '') +
             '<p class="muted">A new game means a new robot. Your students, equipment, mentors and design experience carry over.</p>' +
-            btn('Start season ' + (st.season + 1) + ' ▶', 'nextSeason', undefined, { cls: 'primary big' })) + '</div></div>';
+            '<div class="row">' + btn('Start season ' + (st.season + 1) + ' ▶', 'nextSeason', undefined, { cls: 'primary big' }) + btn('Recap card', 'recap', st.season, { cls: 'big' }) + '</div>') + '</div></div>';
     }
     if (st.modal === 'kickoff') {
       const g = D.game(st.game);

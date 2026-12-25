@@ -75,7 +75,7 @@
       Offseason events replay an older game, and by Worlds everyone knows. */
   E.metaRead = function (ev) {
     if (!ev || ev.type === 'offseason' || ev.type === 'worlds') return 1;
-    return U.clamp(((G.state && G.state.week) || 0) / 14, 0, 1);
+    return U.clamp(((G.state && G.state.week) || 0) / 14 * G.Career.ai().read, 0, 1);
   };
   const power = (p) => (p.speed + p.intake + p.scorer) / 3;
   /** The captain of an alliance is the first team in it. */
@@ -349,7 +349,7 @@
     const coach = ev.coachCompass ? 22 + G.state.morale * 0.25 + val('P', 'out') * 0.25 + G.Career.seasonHighs() * 3 : -99;
     const mine = Math.max(coach, nominee ? nominee.skill * 11 + val('P', 'out') * 0.45 : -99);
     done.length = 0;
-    if (judged) give('Compass Award', (id) => (E.team(ev, id).isPlayer ? mine : val(id, 'out') * 0.5 + val(id, 'port') * 0.3));
+    if (judged) give('Compass Award', (id) => (E.team(ev, id).isPlayer ? mine : val(id, 'out') * 0.5 + val(id, 'port') * 0.3 + (ev.type === 'worlds' ? 9 : 0)));
     const forCoach = ev.coachCompass && coach >= mine;
 
     const win = ev.bracket.champ, lose = ev.bracket.runnerUp;

@@ -30,13 +30,20 @@
       btn(r.status === 'loading' ? 'Looking up…' : 'Look up', 'realTeam', undefined, { cls: 'small', off: r.status === 'loading' }) +
         '</div><div class="muted" style="margin-top:6px" role="status">' + msg + '</div></div>';
   }
+  /** The save slots: pick up a career, or delete one to make room. */
+  function careersCard(careers) {
+    const used = careers.filter((x) => x.st), row = ({ slot, st }) => '<tr><td><b class="num">' + st.team.number + '</b> <b>' + e(st.team.name) + '</b><div class="muted">' +
+      (st.mode === 'single' ? 'Single season' : 'Season ' + st.season) + ' · ' + (st.kickoff ? D.game(st.game).name + ' · ' : '') + C.yearLabel(st.year) + ' · ' + (st.period === 'pre' ? D.MONTHS[Math.min(st.month, D.MONTHS.length - 1)] : 'Week ' + st.week) +
+      '</div></td><td class="num">' + U.money(st.team.money) + '<div class="muted">rep ' + Math.round(st.team.rep) + '</div></td><td class="right"><span class="row" style="justify-content:flex-end">' +
+      btn('Continue', 'continue', slot, { cls: 'primary small' }) + btn('Delete', 'deleteSlot', slot, { cls: 'small' }) + '</span></td></tr>';
+    return '<div class="card" style="margin:14px 0"><div class="row spread"><h3>Your careers (' + used.length + ' of ' + G.SLOTS + ')</h3>' +
+      btn('Load from file', 'importSave', undefined, { cls: 'small' }) + '</div>' + (used.length ? '<table>' + used.map(row).join('') + '</table>' : '<p class="muted" style="margin:0">None yet. Start one below, or load a save file.</p>') + '</div>';
+  }
   function menu() {
+    const careers = G.careers(), full = careers.every((x) => x.st);
     return '<div class="menu"><div class="logo">FTC <span>MANAGER</span></div>' +
       '<p class="muted">Run a robotics team from the garage to the World Championship. You don\'t drive the robot. You build the program behind it.</p>' +
-      (G.hasSave() ? '<div class="card" style="margin:14px 0"><div class="row spread"><b>Saved career found</b>' +
-        btn('Continue', 'continue', undefined, { cls: 'primary' }) + '</div></div>' : '') +
-      '<div class="row" style="margin:0 0 14px"><span class="muted">Have a save file?</span>' +
-      btn('Load from file', 'importSave', undefined, { cls: 'small' }) + '</div>' +
+      careersCard(careers) +
       '<div class="card"><h2>New career</h2>' + realTeamField() +
       '<div class="field"><label for="tn">Team name</label><input id="tn" type="text" maxlength="28" value="' + e(UI.name) + '"></div>' +
       '<div class="field"><label for="tnum">Team number</label><input id="tnum" type="number" min="1" max="99999" value="' + e(UI.num) + '"></div>' +
@@ -53,7 +60,9 @@
         '<div class="muted">' + e(UI.real.profile.desc) + ' Reputation ' + UI.real.profile.rep + ', ' + UI.real.profile.roster + ' students.</div></button>' : '') +
       Object.keys(D.DIFFICULTY).map((k) => { const d = D.DIFFICULTY[k]; return '<button class="opt ' + (UI.diff === k ? 'on' : '') +
           '" data-a="diff" data-v="' + k + '"><b>' + d.name + '</b> · ' + U.money(d.money) + '<div class="muted">' + d.desc + '</div></button>'; }).join('') +
-      '</div>' + btn('Start career', 'new', undefined, { cls: 'primary big' }) + '</div>' +
+      '</div><div class="field"><label>Rival teams</label>' + seg('ai', UI.ai, Object.keys(D.AI).map((k) => [k, D.AI[k].name])) +
+      '<div class="muted" style="margin-top:6px">' + D.AI[UI.ai].desc + '</div></div>' +
+      btn('Start career', 'new', undefined, { cls: 'primary big', off: full }) + (full ? '<p class="muted">All ' + G.SLOTS + ' career slots are in use. Delete one above to start another.</p>' : '') + '</div>' +
       '<p class="muted" style="margin-top:14px">An unofficial fan project. Not affiliated with or endorsed by <i>FIRST</i>. Real season games are simplified for the simulation.</p></div>';
   }
 

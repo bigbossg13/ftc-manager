@@ -8,7 +8,7 @@
   function help() {
     return '<div class="card help"><h2 style="margin-top:0">How to play</h2><p>You manage a robotics team across many seasons. A turn is a month in the offseason and a week in season.</p>' +
       '<h2>Finding your way</h2>' +
-      '<ul><li>The top bar has five sections, each with its pages in a second row: <b>HQ</b> (overview and inbox), <b>Robot</b> (build, skills, parts and shop, workshop), <b>Team</b> (students and mentors), <b>Program</b> (budget and sponsors, growth, alumni) and <b>Season</b> (calendar and game, rivals, offseason events, history). A section opens on the page you last used in it.</li>' +
+      '<ul><li>The top bar has five sections, each with its pages in a second row: <b>HQ</b> (overview and inbox), <b>Robot</b> (build, skills, parts and shop, workshop), <b>Team</b> (students and mentors), <b>Program</b> (budget and sponsors, growth, invest, alumni) and <b>Season</b> (calendar and game, rivals and scouting, offseason events, history, achievements). A section opens on the page you last used in it.</li>' +
       '<li><b>HQ</b> shows decisions to answer right there and lists what else needs attention this turn, with a button to the page that deals with it. The Build page has hours for everything, skills in progress included, so a normal turn is HQ, Build, Advance.</li>' +
       '<li>The <b>Tips</b> switch at the end of the tab bar shows or hides the explanations on every page. Tips are on in your first season.</li>' +
       '<li class="phone">On a phone the five sections sit in a bar at the bottom of the screen, and the pages of the section you are in sit under the header.</li></ul>' +
@@ -54,7 +54,13 @@
       '<li>Each robot plays a <b>role</b>: score, play defense or feed its partner. Every game has a strategy that wins it (see the scouts\' read at kickoff), and AI teams work it out over the season. As a playoff captain you give your partner orders.</li>' +
       '<li>Upgrades are built <b>Rush</b>, <b>Standard</b> or <b>Thorough</b>, and projects can hit setbacks that add rework. A practice robot keeps the competition robot fresh.</li>' +
       '<li>During a live match you can make <b>coach calls</b>: push for speed at the risk of breakdowns and penalties, play it safe, or send the robot to the endgame early.</li></ul>' +
+      '<h2>People and rivals</h2>' +
+      '<ul><li>Every student has a <b>trait</b> or two (hover to see what it does), a <b>dream</b> and maybe a <b>best friend</b>. Pick the drive team with traits in mind, keep friends together on it, and help seniors reach their dreams before they graduate.</li>' +
+      '<li>Two <b>rivals</b> are at every local event. Matches against them heat the rivalry up, and grudge matches are worth more to win and cost more to lose. They also go after your sponsor prospects and the mentor market.</li>' +
+      '<li>Season → <b>Rivals &amp; scouting</b> lists what every team you have seen really scored. Teams you play with often become better partners and are likelier to pick you.</li>' +
+      '<li>Before your first match, use the <b>practice day</b> blocks. At events with judged awards, send two students to the <b>judging interview</b>: say what your program has really done.</li></ul>' +
       '<h2>The long game</h2>' +
+      '<ul><li>Once money is coming in, Program → <b>Invest</b> has buildings, scholarships, rookie team grants and your own invitational. Equipment and buildings cost upkeep every summer; the Budget page lists what is due.</li></ul>' +
       '<ul><li>Meeting your season goal brings a grant and reputation. Reputation unlocks better sponsors, mentors and recruits.</li>' +
       '<li>Reputation fades: every summer it loses ' + Math.round(D.REP.fade * 100) + '% of whatever is above ' + D.REP.floor +
       ', and gains get smaller the higher it is. Missing a top-tier goal costs more too.</li>' +
@@ -62,9 +68,9 @@
       '<li>The <b>program</b> grows in four tiers, from garage club to flagship program, as you build seasons, reputation and banners. Each tier brings school funding every season and a bigger roster. From the second tier you can start a <b>B team</b> under Program → Growth: it costs money and coaching hours, plays the autumn qualifier on its own and sends trained students up to the main team.</li>' +
       '<li><b>Alumni</b> stay in touch. Some years later they may come back as discounted mentors, judges, sponsors with a soft spot for you, fund drives, or coaches of a rival team.</li>' +
       '<li>The <b>robot wears out</b>: every match and hour of driving adds wear, which costs reliability and, when heavy, performance. Assign Maintenance hours to fix it. Before each event the robot goes through <b>inspection</b>: a fresh upgrade, a half-built project, low reliability or heavy wear raise the chance it misses your first match or two.</li></ul>' +
-      '<h2>Save</h2><p>The game autosaves in this browser after every action. Download a copy to keep it safe, move it to another computer or browser, or go back to an earlier point later.</p><div class="row">' +
+      '<h2>Save</h2><p>The game autosaves in this browser after every action, in one of ' + G.SLOTS + ' career slots. The main menu lists them all, so you can switch between careers. Download a copy to keep it safe, move it to another computer or browser, or go back to an earlier point later.</p><div class="row">' +
       btn('Download save file', 'exportSave', undefined, { cls: 'primary' }) + btn('Load from file', 'importSave') +
-        btn('Delete save and return to menu', 'wipe') + '</div></div>';
+        btn('Main menu', 'toMenu') + btn('Delete this career', 'wipe') + '</div></div>';
   }
 
   Object.assign(shared, { help });

@@ -42,7 +42,9 @@
     const others = D.REGIONS.filter((r) => r !== home);
     const out = [];
     for (let i = 0; i < n; i++) {
-      const t = makeTeam((prefix || 'w') + i, U.clamp(80 + U.bell() * 17, 62, 98), used);
+      const t = makeTeam((prefix || 'w') + i, U.clamp(80 + G.Career.ai().worlds + U.bell() * 17, 62, 98), used);
+      // A team at Worlds has a portfolio and an outreach record to match.
+      t.port = Math.min(100, t.port + 5); t.out = Math.min(100, t.out + 5);
       t.name += ' (' + U.pick(others) + ')';
       out.push(t);
     }
@@ -54,7 +56,7 @@
     const used = {}; used[G.state.team.number] = 1;
     const others = D.REGIONS.filter((r) => r !== home), out = [];
     for (let i = 0; i < n; i++) {
-      const t = makeTeam('x' + i, U.clamp(level + U.bell() * 15, 30, 97), used);
+      const t = makeTeam('x' + i, U.clamp(level + G.Career.ai().worlds + U.bell() * 15, 30, 97), used);
       t.name += ' (' + U.pick(others) + ')';
       out.push(t);
     }

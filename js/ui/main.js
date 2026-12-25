@@ -34,11 +34,24 @@
     app.innerHTML = (toasts.length ? '<div class="toasts">' +
         toasts.map((a) => '<div class="toast">🏅 <b>' + a.name + '</b><span>' + a.desc + '</span></div>').join('') + '</div>' : '') +
         shared.topBar() + '<main>' + screens[UI.tab]() + '</main><footer>FTC Manager v' + G.VERSION +
-        ' · unofficial fan project, not affiliated with <i>FIRST</i></footer>' + shared.modal();
+        ' · unofficial fan project, not affiliated with <i>FIRST</i></footer>' + (UI.recap ? shared.recapModal() : shared.modal());
+    shared.drawRecap();
     if (UI.live) V.refresh();
   };
 
   /* ---------- Actions ---------- */
+  /** Offer a file to the browser's downloads. */
+  shared.download = function (blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  /** Leave the career (it stays saved in its slot) for the main menu. */
+  function toMenu() {
+    V.stop(); G.state = null;
+    Object.assign(UI, { need: null, live: null, liveDone: false, result: null, note: null, recap: null, tab: 'hq', last: {} });
+  }
   function finishMatch(match, m) {
     const res = M.result(m);
     E.complete(G.state.event, match, res);
@@ -62,7 +75,18 @@
     region(v) { UI.region = v; },
     nominate(v) { C.nominate(+v); },
     perk(v) { C.buyPerk(v); },
-    endSingle() { G.wipe(); G.state = null; },
+    endSingle() { G.wipe(); toMenu(); },
+    ai(v) { UI.ai = v; },
+    toMenu() { toMenu(); },
+    deleteSlot(v) {
+      const x = G.careers().find((y) => y.slot === +v);
+      if (!x || !x.st || !confirm('Delete the career of ' + x.st.team.number + ' ' + x.st.team.name + '? This cannot be undone.')) return false;
+      G.wipe(+v);
+    },
+    recap(v) { UI.recap = v; },
+    closeRecap() { UI.recap = null; },
+    saveRecap() { shared.saveRecap(); return false; },
+    shareRecap() { shared.shareRecap(); return false; },
     realTeam() {
       const num = (document.getElementById('realnum') || {}).value;
       UI.real = { status: 'loading', num: num };
@@ -76,27 +100,29 @@
       }, (err) => { UI.real = { status: 'error', num: num, msg: err.message }; UI.render(); });
     },
     new() {
+      if (!G.freeSlot()) return false;
+      G.slot = G.freeSlot();
       const real = UI.diff === 'real' && UI.real && UI.real.profile;
       C.newGame({ name: UI.name.trim() || 'Robo Rookies', number: U.clamp(parseInt(UI.num, 10) ||
-            12345, 1, 99999), difficulty: real ? 'normal' : UI.diff, profile: real ? UI.real.profile : null, mode: UI.mode, region: UI.region, game: UI.game });
+            12345, 1, 99999), difficulty: real ? 'normal' : UI.diff, profile: real ? UI.real.profile : null, mode: UI.mode, region: UI.region, game: UI.game, ai: UI.ai });
       UI.tab = 'hq';
     },
-    continue() { if (G.load()) C.upgradeSave();
+    continue(v) { if (G.load(+v)) C.upgradeSave();
       if (G.state) UI.tab = G.state.event ? 'event' : 'hq'; },
     exportSave() {
       const text = G.exportSave();
       if (!text) return false;
-      const a = document.createElement('a'), st = G.state;
-      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      a.download = 'ftc-manager-' + st.team.number + '-season' + st.season + '.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      const st = G.state;
+      shared.download(new Blob([text], { type: 'application/json' }), 'ftc-manager-' + st.team.number + '-season' + st.season + '.json');
       return false;
     },
-    importSave() { if (G.state && !confirm('Loading a file replaces the career you are playing now. Continue?')) return false;
-        document.getElementById('savefile').click(); return false; },
-    wipe() { if (confirm('Delete your saved career? This cannot be undone.')) { V.stop(); G.wipe(); G.state = null;
-          Object.assign(UI, { need: null, live: null, result: null }); } },
+    importSave() {
+      if (G.state && !confirm('Loading a file replaces the career you are playing now. Continue?')) return false;
+      if (!G.state && !G.freeSlot()) { alert('All ' + G.SLOTS + ' career slots are in use. Delete one first.'); return false; }
+      document.getElementById('savefile').click();
+      return false;
+    },
+    wipe() { if (confirm('Delete this career? This cannot be undone.')) { G.wipe(); toMenu(); } },
     tab(v) { UI.tab = shared.ALIAS[v] || v; },
     /** A top-bar section opens the page last used in it. */
     section(v) { const sec = shared.SECTIONS.find((x) => x.id === v); UI.tab = UI.last[v] || sec.pages[0][0]; },
@@ -222,8 +248,11 @@
       ev.target.value = '';
       if (!f) return;
       f.text().then((text) => {
+        // From the menu a loaded file gets a slot of its own; in a career it takes that career's place.
+        const back = G.slot;
+        if (!G.state) G.slot = G.freeSlot() || back;
         const why = G.importSave(text);
-        if (why) { alert(why); return; }
+        if (why) { G.slot = back; alert(why); return; }
         C.upgradeSave();
         V.stop(); Object.assign(UI, { need: null, live: null, result: null, note: null });
         UI.tab = G.state.event ? 'event' : 'hq';

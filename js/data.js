@@ -679,6 +679,15 @@
     hard: { name: 'Shoestring', money: 1500, rep: 8, skill: 0, roster: 8, desc: 'Borrowed tools and no sponsors. Good luck.' },
   };
 
+  /* ---- How good everyone else is: added to rival ratings (visitors at Worlds and Premier
+     Events get the worlds figure), and how much faster (>1) they work out the season's best strategy. ---- */
+  D.AI = {
+    relaxed: { name: 'Relaxed', strength: -8, worlds: -5, read: 0.7, desc: 'Weaker rivals and quicker trips to Worlds.' },
+    standard: { name: 'Standard', strength: 0, worlds: 0, read: 1, desc: 'A field like the real thing.' },
+    tough: { name: 'Tough', strength: 6, worlds: 3, read: 1.4, desc: 'Deeper fields and sharper strategy.' },
+    brutal: { name: 'Brutal', strength: 12, worlds: 6, read: 2, desc: 'Everyone at your qualifier has been to Worlds.' },
+  };
+
   D.GOALS = [
     { id: 'playoffsQ', text: 'Be part of a playoff alliance at a Qualifier or League Tournament', grant: 800 },
     { id: 'qualRegional', text: 'Qualify for the Regional Championship', grant: 1500 },

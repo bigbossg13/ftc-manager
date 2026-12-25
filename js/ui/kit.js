@@ -2,7 +2,7 @@
 (function (G) {
   'use strict';
   const U = G.U, C = G.Career, D = G.Data, E = G.Event;
-  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 +
+  const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', ai: 'standard', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 +
         Math.floor(Math.random() * 20000) });
   /* Pieces one screen file defines and another uses. */
   UI.shared = {};
