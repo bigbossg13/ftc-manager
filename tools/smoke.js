@@ -11,6 +11,9 @@ function botWeek() {
   st.inbox.filter((m) => !m.done).forEach((m) => { const opts = C.msgOptions(m); let i = Math.floor(G.rand() * opts.length); if (!C.canChoose(opts[i])) i = opts.findIndex((o) => C.canChoose(o)); C.decide(m.id, i); bump('inbox: ' + m.t); });
   if (!st.pitched && st.offers.length) C.pitch(0);
   D.FACILITIES.forEach((f) => { if (st.team.money > f.cost + 1500) C.buy(f.id); });
+  if (st.team.money > 6000 + (D.HOMES[(st.home || 0) + 1] || { cost: 1e9 }).cost && C.moveUp()) bump('building: ' + C.home().name);
+  if (st.team.money > 9000 && C.hostEvent()) bump('hosted an invitational');
+  if (st.team.money > 6000) { st.students.forEach((s) => { if (C.scholarship(s.id)) bump('scholarship'); }); if (C.rookieGrant()) bump('rookie grant'); }
   st.mentorPool.slice().forEach((m) => C.invite(st.mentorPool.indexOf(m)));
   if (st.mentors.length && !st.compass) C.nominate(0);
   st.vendor.forEach((id) => { if (st.team.money > 2500) C.buyPerk(id); });

@@ -100,12 +100,13 @@
     const owned = D.FACILITIES.filter((f) => st.facilities[f.id]).length;
     return '<div class="grid"><div class="card c7"><h3>Equipment (' + owned + ' of ' + D.FACILITIES.length +
       ' owned)</h3><div class="scroll"><table>' + fac + '</table></div>' +
-      tip('Equipment is bought once and stays with the team for good.') + '</div>' +
+      tip('Equipment is bought once and stays with the team for good. Upkeep, ' + Math.round(D.UPKEEP * 100) + '% of its price, is billed every summer. Buildings are under Program → Invest.') + '</div>' +
       '<div class="card c5"><h3>What your workshop gives you</h3><table>' +
       '<tr><td>Team hours</td><td class="right"><b>' + C.hours() + ' h</b> this ' + C.turn() + '</td></tr>' +
       '<tr><td>Mentor slots</td><td class="right"><b>' + C.mentorSlots() + '</b></td></tr>' +
       '<tr><td>Building</td><td class="right">' + pct(C.facBonus('drive')) + '</td></tr>' +
       '<tr><td>Software</td><td class="right">' + pct(C.facBonus('software')) + '</td></tr>' +
+      (C.home().work ? '<tr><td>' + C.home().name + '</td><td class="right">' + pct(C.home().work) + '</td></tr>' : '') +
       '<tr><td>Season field kit</td><td class="right">' +
       (st.fieldKit ? D.FIELD_KITS[st.fieldKit.type].name.replace(' Game Set', '') +
         (C.kitActive() ? '' : ' <span class="muted">(on order)</span>') : '<span class="muted">none</span>') + '</td></tr>' +

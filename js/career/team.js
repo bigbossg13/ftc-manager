@@ -66,7 +66,7 @@
     return U.avg(top);
   };
   C.mentorBonus = (k) => G.state.mentors.filter((m) => m.area === k).reduce((a, m) => a + 0.06 * m.skill, 0);
-  C.mentorSlots = () => 3 + (G.state.facilities.space ? 1 : 0);
+  C.mentorSlots = () => 3 + (G.state.facilities.space ? 1 : 0) + C.home().slots;
   C.invite = function (i) {
     const st = G.state, m = st.mentorPool[i];
     if (!m || st.mentors.length >= C.mentorSlots() || st.team.rep < m.minRep || st.team.money < m.cost) return false;

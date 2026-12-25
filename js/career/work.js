@@ -8,8 +8,8 @@
   C.hours = function () {
     const st = G.state;
     const H = D.HOURS, n = st.students.length;
-    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) : n * H.perStudentWeek + H.weekBase +
-      (st.facilities.space ? 6 : 0) + (st.overtime ? 18 : st.light ? -D.LIGHT_WEEK.hours : 0);
+    const base = C.inPre() ? n * H.perStudentMonth + H.monthBase + (st.facilities.space ? 18 : 0) + C.home().hours * 3 : n * H.perStudentWeek + H.weekBase +
+      (st.facilities.space ? 6 : 0) + C.home().hours + (st.overtime ? 18 : st.light ? -D.LIGHT_WEEK.hours : 0);
     return Math.max(0, base + (st.hoursMod || 0) - C.fllHours() - C.bteamHours() - C.oaHours());
   };
   C.used = () => Object.values(G.state.alloc).reduce((a, b) => a + b, 0);
@@ -85,7 +85,7 @@
     const fac = C.facBonus(id);
     const skill = k ? C.skillAvg(k) : 50;
     const boost = D.SKILL_EFF[id] ? D.SKILL_EFF[id][1] * C.power(D.SKILL_EFF[id][0]) : 0;
-    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) + C.traitEff(k) : 0)) * (1 + fac) * (1 + boost) * C.moraleEff();
+    return (0.5 + skill / 100) * (1 + (k ? C.mentorBonus(k) + C.traitEff(k) : 0)) * (1 + fac) * (1 + boost) * (1 + C.home().work) * C.moraleEff();
   };
   /** What one hour of each side activity produces. */
   C.RATE = { test: 0.53, practice: 0.59, portfolio: 0.35, outreach: 0.35, maintain: 8 };

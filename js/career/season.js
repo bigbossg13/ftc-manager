@@ -12,6 +12,8 @@
     if (C.pending()) return 'inbox';
     _.applyWork();
     _.studentTurn();
+    _.hostTurn();
+    if (C.home().outreach) st.awards.outreach = Math.min(100, st.awards.outreach + C.home().outreach);
     // Multi-turn projects keep their hours; one-off jobs are planned afresh each turn.
     const carried = {};
     Object.keys(st.alloc).forEach((id) => {
@@ -197,7 +199,7 @@
     _.graduate(st, seniors);
     st.students = st.students.filter((s) => s.grade < 12);
     st.students.forEach((s) => { s.grade++; });
-    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) +
+    const recruits = U.clamp(2 + Math.floor(st.team.rep / 25) + (st.awards.outreach > 50 ? 1 : 0) + (seniors.some((s) => s.scholar) ? 1 : 0) +
         (r.inspire ? 3 : 0), 2, Math.max(2, C.rosterCap() - st.students.length));
     for (let i = 0; i < recruits && st.students.length < C.rosterCap(); i++) st.students.push(_.student(U.pick([9, 9, 9, 10]), 10, 32 + Math.floor(st.team.rep / 5)));
     // FLL teams that have run a full season send kids up: freshmen who already know their way around a robot.
@@ -230,6 +232,7 @@
     st.sponsors = kept;
     const mentorBill = st.mentors.reduce((a, m) => a + (m.cost || 0), 0);
     if (mentorBill) C.pay(mentorBill);
+    _.payUpkeep();
     const salvaged = [];
     Object.keys(st.robot.used || {}).forEach((id) => { const n = Math.floor(st.robot.used[id] * D.SALVAGE);
         if (n) { st.inventory[id] = (st.inventory[id] || 0) + n; salvaged.push(n + ' ' + D.part(id).name); } });

@@ -6,7 +6,7 @@
 
   /* ---------- Budget and sponsors ---------- */
   function program() {
-    const st = G.state;
+    const st = G.state, bills = C.nextBills();
     const offers = st.offers.map((o, i) => '<tr><td><b>' + e(o.name) + '</b>' +
         (o.alum ? '<div class="muted">Founded by your alum ' + e(o.alum) + '</div>' : '') + '</td><td class="num">' + U.money(o.amount) +
         '</td><td class="num">' + Math.round(C.pitchChance(o) * 100) + '%</td><td class="right">' +
@@ -17,6 +17,8 @@
       '</td></tr><tr><td>Reputation</td><td class="right num"><b>' + Math.round(st.team.rep) + '</b>' +
       (C.repFade() ? ' <span class="muted" title="Each summer reputation fades by ' + Math.round(D.REP.fade * 100) + '% of whatever is above ' +
         D.REP.floor + '.">(−' + C.repFade() + ' next summer)</span>' : '') + '</td></tr></table>' +
+      (st.mode === 'single' ? '' : '<h3 style="margin-top:14px">Billed next summer</h3>' + (bills.length ? '<table>' + bills.map((b) => '<tr><td>' + b[0] + '</td><td class="right num">' + U.money(b[1]) + '</td></tr>').join('') +
+        '<tr><td><b>Total</b></td><td class="right num"><b>' + U.money(bills.reduce((a, b) => a + b[1], 0)) + '</b></td></tr></table>' : '<p class="muted">Nothing yet.</p>')) +
       '<h3 style="margin-top:14px">Current sponsors</h3>' +
       (st.sponsors.length ? '<table>' + st.sponsors.map((s) => '<tr><td>' + e(s.name) + '</td><td class="right num">' + U.money(s.amount) +
           '</td></tr>').join('') + '</table>' : '<p class="muted">None yet.</p>') +
@@ -78,6 +80,31 @@
     return '<div class="grid">' + tierCard(b ? 'c6' : 'c12') + b + fllCard() + '</div>';
   }
 
+  /* ---------- Invest: buildings and giving back ---------- */
+  const perks = (h) => [h.hours && '+' + h.hours + ' team hours a week', h.work && 'all work +' + Math.round(h.work * 100) + '%',
+    h.slots && '+' + h.slots + ' mentor slot' + (h.slots === 1 ? '' : 's'), h.outreach && '+' + h.outreach + ' outreach a turn'].filter(Boolean).join(' · ');
+  function invest() {
+    const st = G.state, at = st.home || 0, homeWhy = C.homeLocked(), hostWhy = C.hostLocked(), grantWhy = C.rookieLocked();
+    const homes = D.HOMES.map((h, i) => '<tr' + (i < at ? ' style="opacity:.5"' : '') + '><td><b>' + h.name + '</b>' + (i === at ? ' <span class="tag a">You are here</span>' : '') +
+      '<div class="muted">' + h.desc + '</div><div>' + perks(h) + '</div></td><td class="num">' + (h.running ? U.money(h.running) + '<div class="muted">a season</div>' : '-') + '</td><td class="right">' +
+      (i === at + 1 ? btn('Move in · ' + U.money(h.cost), 'moveUp', undefined, { off: !!homeWhy, cls: 'small primary' }) + (homeWhy ? '<div class="muted">' + homeWhy + '</div>' : '')
+        : i > at ? '<span class="muted">' + U.money(h.cost) + '</span>' : i === at && at ? btn('Give it up', 'moveDown', undefined, { cls: 'small' }) : '') + '</td></tr>').join('');
+    const seniors = st.students.filter((s) => s.grade >= 12).map((s) => { const why = C.scholarshipLocked(s.id);
+      return '<tr><td><b>' + e(s.name) + '</b>' + (s.dream && s.dream.id === 'college' && !s.dream.done ? ' <span class="tag a">Dream: college</span>' : '') + '</td><td class="right">' +
+        (s.scholar ? '<span class="good">✓ Awarded</span>' : btn(U.money(D.SCHOLARSHIP.cost), 'scholarship', s.id, { off: !!why, title: why, cls: 'small' })) + '</td></tr>'; }).join('');
+    return '<div class="grid"><div class="card c12"><h3>Where the team works</h3><div class="scroll"><table>' +
+      '<tr><th>Building</th><th>Running costs</th><th></th></tr>' + homes + '</table></div>' +
+      tip('A building is a one-off price plus running costs, billed every summer with your equipment upkeep (' + Math.round(D.UPKEEP * 100) + '% of what the equipment cost). Giving a building up stops its running costs, but nothing is refunded.') + '</div>' +
+      '<div class="card c4"><h3>Senior scholarships</h3>' + (seniors ? '<table>' + seniors + '</table>' : '<p class="muted">No seniors this season.</p>') +
+      tip('Each scholarship lifts morale by ' + D.SCHOLARSHIP.morale + ', adds outreach and a little reputation, and brings one extra recruit next season. For a senior who dreams of college, it is the dream itself.') + '</div>' +
+      '<div class="card c4"><h3>Rookie team grants</h3><p>Keep a struggling local team alive. <span class="muted">' + C.grantsLeft() + ' of ' + D.ROOKIE_GRANT.max + ' left this season.</span></p>' +
+      btn('Give a grant · ' + U.money(D.ROOKIE_GRANT.cost), 'rookieGrant', undefined, { off: !!grantWhy, cls: 'small' }) + (grantWhy ? '<div class="muted">' + grantWhy + '</div>' : '') +
+      tip('One of the region\'s weakest teams gets better (+' + D.ROOKIE_GRANT.rating + ' strength), and you get +' + D.ROOKIE_GRANT.outreach + ' outreach and some reputation. A team you backed is a loyal alliance partner.') + '</div>' +
+      '<div class="card c4"><h3>Host an invitational</h3><p>Sixteen teams, your field, your volunteers. <span class="muted">Takes ' + D.HOST.hours + ' team hours this month.</span></p>' +
+      btn('Host it · ' + U.money(D.HOST.cost), 'hostEvent', undefined, { off: !!hostWhy, cls: 'small' }) + (hostWhy ? '<div class="muted">' + hostWhy + '</div>' : '') +
+      tip('Once a season, in the offseason. Entry fees bring back ' + U.money(D.HOST.back[0]) + ' to ' + U.money(D.HOST.back[1]) + ', so it usually costs money. You get +' + D.HOST.outreach + ' outreach, +' + D.HOST.rep + ' reputation, +' + D.HOST.morale + ' morale, +' + D.HOST.practice + ' driver practice, and a good look at every team that comes.') + '</div></div>';
+  }
+
   /* ---------- Alumni ---------- */
   function alumniCard() {
     const al = C.alumni();
@@ -95,5 +122,5 @@
       tip('Graduates stay part of the program\'s story. A few years out they may come back to mentor at a discount, volunteer as judges, start companies that sponsor you, run fund drives, or coach rival teams.') + '</div>') + '</div>';
   }
 
-  Object.assign(shared, { alumniPage, growth, program });
+  Object.assign(shared, { alumniPage, growth, invest, program });
 })(window.FTC);
