@@ -81,16 +81,17 @@
     st.calendar = calendar(st.format);
     st.goal = goalIndex(st.team.rep);
     st.offers = _.alumOffer(st, makeOffers(st));
+    _.contestOffer(st);
     openMentorMarket(st, st.season > 1);
     st.vendor = U.shuffle(D.VENDOR).slice(0, 3).map((x) => x.id);
     st.perks = {};
-    st.league = st.format === 'league' ? { ids: U.shuffle(st.world.teams).slice(0, 15).map((t) => t.id), stats: null } : null;
+    st.league = st.format === 'league' ? { ids: _.withRivals(U.shuffle(st.world.teams).slice(0, 15)).map((t) => t.id), stats: null } : null;
     st.period = 'pre'; st.month = 0; st.week = 0; st.hoursMod = 0;
     st.stock = Object.assign({}, D.STOCK_MAX);
     st.fieldKit = null;
     st.offseason = C.offList().map((o) => ({ id: o.id, entered: false, done: false, summary: null }));
     st.offBot = { stage: 0, progress: 0, active: false };
-    st.summer = {}; st.summerWork = {}; st.scoutBook = {};
+    st.summer = {}; st.summerWork = {}; st.scoutBook = {}; st.scoutLog = {};
     // A team with no robot of its own practises on an older game.
     if (!st.lastRobot) st.offGame = st.offGame || U.pick(D.SIM).id;
     C.autoDriveTeam();
@@ -157,6 +158,7 @@
       st.year = g.year || 2026;
     } else st.order = D.REAL.map((g) => g.id);
     _.meet();
+    _.pickRivals();
     setupSeason(st);
     if (opts.profile) {
       st.real = { desc: opts.profile.desc, level: opts.profile.level };
@@ -166,7 +168,7 @@
   };
 
   /** Bring a career saved by an earlier version up to date with what has been added since. */
-  C.upgradeSave = function () { if (G.state) _.meet(); };
+  C.upgradeSave = function () { if (!G.state) return; _.meet(); _.pickRivals(); };
 
   /* Shared with the other career files. */
   Object.assign(_, { SKILLS, freshRobot, openMentorMarket, personName, setupSeason, student });

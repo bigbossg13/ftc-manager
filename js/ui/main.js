@@ -12,7 +12,7 @@
     build: shared.build, skills: shared.skills, shop: shared.shop, workshop: shared.workshop,
     team: () => shared.team('students'), mentors: () => shared.team('mentors'),
     program: shared.program, growth: shared.growth, invest: shared.invest, alumni: shared.alumniPage,
-    season: () => shared.season('season'), rivals: () => shared.season('rivals'), offseason: () => shared.season('offseason'), history: () => shared.season('history'),
+    season: () => shared.season('season'), rivals: shared.rivalsPage, offseason: () => shared.season('offseason'), history: () => shared.season('history'),
     achievements: shared.achievementsPage,
     event: shared.eventScreen, help: shared.help,
   };
@@ -53,6 +53,7 @@
     fillIdle() { C.fillIdle(); },
     hotel(v) { C.bookHotel(v); },
     pit(v) { C.setPit(v); },
+    scoutSort(v) { UI.scoutSort = v; },
     inboxFilter(v) { UI.inboxFilter = v; },
     crew(v) { C.setScouts(+v); },
     offseason(v) { C.enterOffseason(v); },

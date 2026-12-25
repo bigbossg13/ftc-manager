@@ -14,7 +14,7 @@
   const dist = (r, x, y) => Math.hypot(r.x - x, r.y - y);
 
   function log(m, side, text) { m.log.push({ t: m.t, side, text }); }
-  function add(m, r, cat, pts) { m.score[r.side][cat] += pts; r.pts += pts; }
+  function add(m, r, cat, pts) { m.score[r.side][cat] += pts; r.pts += pts; r.by[cat] = (r.by[cat] || 0) + pts; }
 
   function bestTier(g, r) {
     let tier = 0;
@@ -34,7 +34,7 @@
       const k = plan.auto === 'bold' ? 1.6 : plan.auto === 'safe' ? 0.5 : 1;
       const r = { side, idx, id: e.id, num: e.num, name: e.name, isPlayer: !!e.isPlayer, perf: e.perf, plan,
         x: p[0], y: p[1], px: p[0], py: p[1], tx: p[0], ty: p[1], state: 'idle', timer: 0, goal: null,
-        carrying: true, disabled: 0, dead: !!e.noShow, noShow: !!e.noShow, pts: 0, scored: 0, endTier: -1, endDone: false, moved: false, endNow: false,
+        carrying: true, disabled: 0, dead: !!e.noShow, noShow: !!e.noShow, pts: 0, by: {}, scored: 0, endTier: -1, endDone: false, moved: false, endNow: false,
         autoBroken: rng() < U.clamp((0.5 - e.perf.auto * 0.005) * k, 0.02, 0.8),
         autoLeft: Math.max(0, Math.floor(e.perf.auto / 28) + (plan.auto === 'bold' ? 1 : plan.auto === 'safe' ? -1 : 0)) };
       const tier = bestTier(game, r);
@@ -279,8 +279,9 @@
   M.run = function (m) { while (!m.done) M.step(m); return M.result(m); };
   M.result = function (m) {
     const [r, b] = M.totals(m);
-    const contrib = {}, roles = {};
-    m.robots.forEach((x) => { contrib[x.id] = x.pts; roles[x.id] = x.plan.role || 'score'; });
-    return { r, b, winner: r > b ? 0 : b > r ? 1 : -1, score: m.score, contrib, roles };
+    const contrib = {}, roles = {}, parts = {};
+    m.robots.forEach((x) => { contrib[x.id] = x.pts; roles[x.id] = x.plan.role || 'score';
+      parts[x.id] = { auto: x.by.auto || 0, end: x.by.end || 0, down: x.dead }; });
+    return { r, b, winner: r > b ? 0 : b > r ? 1 : -1, score: m.score, contrib, roles, parts };
   };
 })(typeof window !== 'undefined' ? window.FTC : globalThis.FTC);

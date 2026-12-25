@@ -97,7 +97,7 @@
     C.pay(C.eventFee(cal));
     let entries, others = null, division = null;
     let carried = null;
-    if (cal.type === 'qual') entries = U.shuffle(st.world.teams).slice(0, 23).map((t) => W.entry(t, st.week));
+    if (cal.type === 'qual') entries = _.withRivals(U.shuffle(st.world.teams).slice(0, 23)).map((t) => W.entry(t, st.week));
     else if (cal.type === 'meet' || cal.type === 'league') {
       entries = st.league.ids.map((id) => W.entry(st.world.teams.find((t) => t.id === id), st.week));
       carried = st.league.stats;
@@ -125,6 +125,7 @@
     if (cal.type === 'worlds') checkInHotel();
     _.alumJudge(st, st.event);
     _.alumRivals(st.event);
+    _.greetRivals(st.event);
     if (cal.type === 'regional' || cal.type === 'worlds') st.event.coachCompass = coachNominated();
     C.news('Arrived at the ' + cal.name + '. Entry and travel: ' + U.money(C.eventFee(cal)) +
       (G.state.facilities.van ? ' (the van saved ' + U.money(cal.fee - C.eventFee(cal)) + ')' : '') + '.');
@@ -410,6 +411,7 @@
     if (first) ev.advancing.forEach((id) => { const t = st.world.teams.find((x) => x.id === id); if (t) t.qr = true; });
     cal.done = true; cal.summary = s;
     C.news(ev.name + ': ranked ' + s.rank + ' of ' + s.of + ' (' + s.record + '), ' + s.result + (s.awards.length ? ', ' + s.awards.join(' + ') : '') + '.');
+    _.eventRivals(ev, s);
     C.checkAchievements(ev, s);
     _.eventDreams(ev, s);
     st.event = null;

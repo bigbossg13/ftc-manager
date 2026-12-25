@@ -285,6 +285,10 @@
     ach('rep90', 'Household name', 'Reach 90 reputation.'),
     ach('bank', 'Rainy-day fund', 'Have $20,000 in the bank.'),
     ach('flagship', 'Flagship', 'Reach the flagship program tier.'),
+    ach('rivalFinal', 'Settled', 'Beat a rival in an event final.'),
+    ach('dreams', 'Dream team', 'Make 10 student dreams come true.'),
+    ach('lab', 'A place of our own', 'Move into a robotics lab.'),
+    ach('friends', 'Old friends', 'Get to know another team as well as it goes.'),
     ach('career', 'The long haul', 'Finish a five-season career.'),
   ];
   /* Match roles (drive team roles are C.ROLES in career.js). */

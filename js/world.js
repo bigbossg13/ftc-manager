@@ -73,7 +73,7 @@
   };
 
   W.entry = function (team, week) {
-    return { id: team.id, num: team.num, name: team.name, perf: W.perf(team, W.progress(week)), port: team.port, out: team.out };
+    return { id: team.id, num: team.num, name: team.name, perf: W.perf(team, W.progress(week)), pub: Math.round(team.rating / 12) * 12, port: team.port, out: team.out };
   };
 
   /** Between seasons: programs rise and fall, with a pull toward the middle. */

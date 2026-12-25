@@ -13,6 +13,7 @@
     _.applyWork();
     _.studentTurn();
     _.hostTurn();
+    _.rivalTurn();
     if (C.home().outreach) st.awards.outreach = Math.min(100, st.awards.outreach + C.home().outreach);
     // Multi-turn projects keep their hours; one-off jobs are planned afresh each turn.
     const carried = {};
@@ -124,6 +125,10 @@
     if (b('Compass Award')) unlock('compass');
     if (st.flags.qualWorlds) unlock('worlds');
     if (b('Division')) unlock('division');
+    if (st.flags.rivalFinal) unlock('rivalFinal');
+    if ((st.dreamsMet || 0) >= 10) unlock('dreams');
+    if ((st.home || 0) >= 2) unlock('lab');
+    if (Object.keys(st.bonds || {}).some((id) => C.bond(id) >= 3)) unlock('friends');
     if (st.flags.wonWorlds) unlock('worldChamp');
     if (st.flags.inspireWorlds) unlock('worldInspire');
     if (b('Offseason Champion') || b('Premier Event Champion')) unlock('offChamp');
@@ -244,6 +249,7 @@
     st.practice = Math.round(st.practice * 0.35);
     st.robot = _.freshRobot();
     G.World.newSeason(st.world);
+    _.rivalSeason(st);
     if (!st.program) st.program = { tier: 0 };
     _.programSeason(st);
     _.alumniSeason(st);

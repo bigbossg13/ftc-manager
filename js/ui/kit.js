@@ -1,7 +1,7 @@
 /* FTC Manager — UI: small HTML builders every screen uses */
 (function (G) {
   'use strict';
-  const U = G.U, E = G.Event;
+  const U = G.U, C = G.Career, D = G.Data, E = G.Event;
   const UI = (G.UI = { tab: 'hq', need: null, live: null, liveDone: false, result: null, diff: 'normal', mode: 'career', region: 'washington', game: 'powerplay', name: 'Robo Rookies', num: 10000 +
         Math.floor(Math.random() * 20000) });
   /* Pieces one screen file defines and another uses. */
@@ -40,11 +40,14 @@
       if (al >= 0) lines.push('Alliance ' + (al + 1) + (E.place(ev, al) ? ' · ' + E.place(ev, al) : ''));
     }
     const w = st && st.world && st.world.teams.find((x) => x.id === t.id);
+    if (w && C.rivalOf(t.id)) lines.push('Your rivals · ' + D.heatWord(C.rivalOf(t.id).heat).toLowerCase() + ' · ' + C.rivalOf(t.id).w + '-' + C.rivalOf(t.id).l + ' all time');
+    if (w && C.bond(t.id)) lines.push('Partners: ' + C.bondText(t.id).toLowerCase());
+    if (w && C.logOf(t.id)) lines.push('This season: ' + C.logOf(t.id).w + '-' + C.logOf(t.id).l + ', ' + (C.logOf(t.id).pts / C.logOf(t.id).n).toFixed(1) + ' pts a match');
     if (w) lines.push('Program strength ' + GRADE(w.rating) + (w.qr ? ' · qualified for the regional' : ''));
     if (st && st.scoutBook && st.scoutBook[t.id]) lines.push('Your scouts have watched ' + st.scoutBook[t.id] + ' of its matches this season');
     return lines.join('\n');
   }
   const tname = (t) => '<span class="tt" data-tip="' + e(teamTip(t)) + '"><b class="num">' + t.num + '</b> ' + e(t.name) + '</span>';
 
-  UI.kit = { TIPS_KEY, bar, btn, e, pips, planSeg, relCls, seg, stat, tip, tname };
+  UI.kit = { TIPS_KEY, bar, btn, e, grade: GRADE, pips, planSeg, relCls, seg, stat, tip, tname };
 })(window.FTC);

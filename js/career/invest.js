@@ -116,7 +116,7 @@
     st.morale = U.clamp(st.morale + H.morale, 5, 100);
     st.practice = U.clamp(st.practice + H.practice, 0, 100);
     st.awards.outreach = Math.min(100, st.awards.outreach + H.outreach);
-    st.hostScouted = { season: st.season, ids: field.map((t) => t.id) };
+    field.forEach((t) => { st.scoutBook[t.id] = Math.min(15, (st.scoutBook[t.id] || 0) + 4); });
     C.news('🏟️ Sixteen teams came to the ' + st.team.name + ' Invitational and ' + winner.num + ' ' + winner.name + ' won it. Entry fees and pizza brought back ' +
       U.money(back) + '. Outreach +' + H.outreach + ', morale +' + H.morale + ', driver practice +' + H.practice + '.');
   }

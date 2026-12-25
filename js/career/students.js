@@ -54,7 +54,7 @@
   function fulfil(s) {
     if (!s.dream || s.dream.done) return;
     const st = G.state;
-    s.dream.done = true; s.dream.season = st.season;
+    s.dream.done = true; s.dream.season = st.season; st.dreamsMet = (st.dreamsMet || 0) + 1;
     _.SKILLS.forEach((k) => { s[k] = Math.min(100, s[k] + D.DREAM.skill); });
     st.morale = U.clamp(st.morale + D.DREAM.morale, 5, 100);
     C.news('💛 ' + s.name + '\'s dream came true: ' + C.dreamText(s).replace(/ \(.*/, '').replace(/^./, (c) => c.toLowerCase()) + '. Morale +' + D.DREAM.morale + '.');

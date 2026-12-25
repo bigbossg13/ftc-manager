@@ -199,6 +199,7 @@
       st.sponsors.push({ name: o.name, amount: o.amount });
       C.earn(o.amount);
       C.news(o.name + ' signs on as a sponsor: ' + U.money(o.amount) + '.');
+      if (o.rival) C.addHeat(o.rival, 6);
       return true;
     }
     C.news(o.name + ' passes on sponsoring the team this year.');

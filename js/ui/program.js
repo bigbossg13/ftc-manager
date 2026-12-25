@@ -9,6 +9,7 @@
     const st = G.state, bills = C.nextBills();
     const offers = st.offers.map((o, i) => '<tr><td><b>' + e(o.name) + '</b>' +
         (o.alum ? '<div class="muted">Founded by your alum ' + e(o.alum) + '</div>' : '') + '</td><td class="num">' + U.money(o.amount) +
+        (o.rival && C.rivalOf(o.rival) ? '<div class="warn">Also talking to ' + st.world.teams.find((t) => t.id === o.rival).num + '</div>' : '') +
         '</td><td class="num">' + Math.round(C.pitchChance(o) * 100) + '%</td><td class="right">' +
         btn('Pitch', 'pitch', i, { off: st.pitched, cls: 'small primary' }) + '</td></tr>').join('');
     return '<div class="grid"><div class="card c4"><h3>Budget this season</h3><table><tr><td>Budget</td><td class="right num"><b>' +

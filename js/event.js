@@ -56,11 +56,19 @@
   E.stats = (ev, id) => ev.stats[id] || (E.others(ev).find((o) => o.stats[id]) || { stats: {} }).stats[id] || { w: 0, l: 0, t: 0, rp: 0, pf: 0, n: 0, contrib: 0 };
   E.avg = (ev, id) => { const s = E.stats(ev, id); return s.n ? s.contrib / s.n : 0; };
 
+  /** A robot's numbers for one match. Alliance partners who know each other drive better together. */
+  function teamPerf(t, m) {
+    const p = t.isPlayer ? G.Career.playerPerf() : t.perf;
+    if (!m || !E.hasPlayer(m)) return p;
+    const mates = (m.red.includes('P') ? m.red : m.blue).filter((id) => id !== 'P');
+    const bond = t.isPlayer ? Math.max.apply(null, mates.map(G.Career.bond)) : mates.includes(t.id) ? G.Career.bond(t.id) : 0;
+    return bond ? Object.assign({}, p, { driver: Math.min(100, p.driver + bond * (t.isPlayer ? D.BOND.player : D.BOND.partner)) }) : p;
+  }
   function entry(ev, id, plan, m) {
     const t = E.team(ev, id);
     // A robot that failed inspection sits out its first qualification matches.
     const noShow = t.isPlayer && m && m.kind === 'qual' && ev.noShow > 0;
-    return { id, num: t.num, name: t.name, isPlayer: !!t.isPlayer, perf: t.isPlayer ? G.Career.playerPerf() : t.perf, plan: t.isPlayer ? plan : null, noShow };
+    return { id, num: t.num, name: t.name, isPlayer: !!t.isPlayer, perf: teamPerf(t, m), plan: t.isPlayer ? plan : null, noShow };
   }
 
   /** How far into the season the field has worked out this game's best strategy (0 to 1).
@@ -103,9 +111,10 @@
   /** Record a finished match and move the event forward. */
   E.complete = function (ev, m, res) {
     m.res = { r: res.r, b: res.b };
+    if (ev.type !== 'offseason') G.Career.logMatch(m, res);
     if (E.hasPlayer(m) && m.kind === 'qual' && ev.noShow > 0) ev.noShow--;
     if (E.hasPlayer(m) && m.kind === 'playoff' && res.roles && res.roles.P === 'defend' && res.winner === (m.red.includes('P') ? 0 : 1)) G.state.flags.defWin = true;
-    if (E.hasPlayer(m)) { ev.crewLocked = true; if (ev.type !== 'offseason') G.Career.matchWear(); } // the event crew is set once you have played
+    if (E.hasPlayer(m)) { ev.crewLocked = true; if (ev.type !== 'offseason') G.Career.matchWear(); G.Career.matchPlayed(ev, m, res); } // the event crew is set once you have played
     if (m.kind === 'qual') {
       [m.red, m.blue].forEach((al, side) => al.forEach((id) => {
         const s = ev.stats[id], mine = side ? res.b : res.r, theirs = side ? res.r : res.b;
@@ -183,8 +192,41 @@
       const fit = 0.1 * Math.max(0, s.end - me.endgame) + 0.1 * Math.max(0, s.auto - me.auto);
       const best = [['auto', 'Strong autonomous'], ['tele', 'Fast teleop cycles'], ['end', 'Strong endgame'], ['rel', 'Rarely breaks down']].sort((a, b) => (s[b[0]] - mean[b[0]]) - (s[a[0]] - mean[a[0]]))[0];
       const covers = s.end - me.endgame > 15 ? 'Covers your endgame' : s.auto - me.auto > 15 ? 'Covers your autonomous' : best[1];
-      return { id, score: s.power + fit, reason: covers, scout: s };
+      const bond = G.Career.bond(id);
+      return { id, score: s.power + fit + bond * D.BOND.score, reason: covers + (bond ? ' · ' + G.Career.bondText(id).toLowerCase() : ''), scout: s };
     }).sort((a, b) => b.score - a.score);
+  };
+
+  /* ---------- The scouts' forecast ---------- */
+  /** What a team is expected to score per match: this event's average, this season's log, and failing both its reputation. */
+  function expected(ev) {
+    const log = (id) => (ev.type === 'offseason' ? null : G.Career.logOf(id)), known = [];
+    ev.teams.forEach((t) => { const x = log(t.id); if (t.pub && x && x.n) known.push(x.pts / x.n / t.pub); else if (t.pub && ev.stats[t.id].n) known.push(E.avg(ev, t.id) / t.pub); });
+    const k = known.length ? U.avg(known) : 0.5, me = G.Career.playerPerf();
+    const out = {};
+    ev.teams.forEach((t) => {
+      const here = ev.stats[t.id], x = log(t.id), base = k * (t.isPlayer ? (power(me) * 3 + me.endgame + me.auto) / 5 : t.pub || 55);
+      const n = here.n + (x && !here.n ? x.n * 0.5 : 0), avg = here.n ? E.avg(ev, t.id) : x && x.n ? x.pts / x.n : 0;
+      out[t.id] = (base * 2 + avg * n) / (2 + n);
+    });
+    return out;
+  }
+  const chance = (a, b) => 1 / (1 + Math.exp(-5 * (a - b) / Math.max(1, (a + b) / 2)));
+  /** The player's chance of winning a match, 0 to 1, as the scouts see it. */
+  E.winChance = function (ev, m) {
+    const v = expected(ev), sum = (al) => al.reduce((a, id) => a + (v[id] || U.avg(Object.values(v))), 0), p = chance(sum(m.red), sum(m.blue));
+    return m.red.includes('P') ? p : 1 - p;
+  };
+  /** Where everyone should finish qualification: the points they have plus what their remaining matches should bring. */
+  E.forecast = function (ev) {
+    const v = expected(ev), rp = {}, wins = {};
+    ev.teams.forEach((t) => { rp[t.id] = ev.stats[t.id].rp; wins[t.id] = ev.stats[t.id].w; });
+    ev.schedule.slice(ev.mi).forEach((m) => {
+      const p = chance(v[m.red[0]] + v[m.red[1]], v[m.blue[0]] + v[m.blue[1]]);
+      m.red.forEach((id) => { rp[id] += 2 * p; wins[id] += p; });
+      m.blue.forEach((id) => { rp[id] += 2 * (1 - p); wins[id] += 1 - p; });
+    });
+    return ev.teams.map((t) => ({ id: t.id, rp: rp[t.id], wins: wins[t.id], pts: v[t.id] })).sort((a, b) => b.rp - a.rp || b.pts - a.pts);
   };
 
   E.rankings = function (ev) {
@@ -212,7 +254,7 @@
         if (!ev.aiPick) {
           // Captains scout by average contribution, imperfectly.
           let best = -1;
-          avail.forEach((id) => { const v = (E.avg(ev, id) + 3) * (0.8 + 0.4 * G.rand()); if (v > best) { best = v; ev.aiPick = id; } });
+          avail.forEach((id) => { const v = (E.avg(ev, id) + 3) * (0.8 + 0.4 * G.rand()) * (id === 'P' ? 1 + D.BOND.invite * G.Career.bond(cap) : 1); if (v > best) { best = v; ev.aiPick = id; } });
         }
         // A team that would captain an alliance of its own may turn the invitation down (it then cannot be picked).
         if (ev.aiPick !== 'P') {

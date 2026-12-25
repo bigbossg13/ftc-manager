@@ -1,10 +1,10 @@
-/* FTC Manager — UI: the Season pages: calendar, rivals, offseason events, history and achievements */
+/* FTC Manager — UI: the Season pages: calendar, offseason events, history and achievements */
 (function (G) {
   'use strict';
   const U = G.U, D = G.Data, C = G.Career, M = G.Match, shared = G.UI.shared;
-  const { bar, btn, e, tip, tname } = G.UI.kit;
+  const { bar, btn, e, tip } = G.UI.kit;
 
-  /* ---------- Calendar, game and rivals ---------- */
+  /* ---------- Calendar and game ---------- */
   function gameInfo(g) {
     return '<p>' + g.tagline + '</p><div class="scroll"><table>' +
       '<tr><th>Autonomous (0:30)</th><td>Leave or park: <b>+' + g.autoLeave + '</b>.' +
@@ -19,7 +19,7 @@
         (x.req ? ' (Endgame ' + x.req + '+)' : '') + '</td></tr>').join('') +
       '</table></div><p class="muted" style="margin-top:8px">Scouting notes: ' + g.keys.join('. ') + '.</p>' +
       (g.note ? '<p class="muted">Strategy read: ' + g.note + ' Teams work this out over the season, so getting it right early is an edge.</p>' : '') +
-      (g.note ? '<p class="muted">' + g.note + '</p>' : '') + (g.real ? '<p class="muted">A simplified model of the ' + C.yearLabel(g.year) + ' game.</p>' : '');
+      (g.real ? '<p class="muted">A simplified model of the ' + C.yearLabel(g.year) + ' game.</p>' : '');
   }
   /** The Open Alliance: build in public, learn from everyone else who does. */
   function oaCard() {
@@ -59,9 +59,6 @@
           (s.advanced ? '<br><span class="good">Advanced</span>' : '')
           : off ? 'Must qualify' : 'Entry ' + U.money(C.eventFee(c))) + '</div></div>';
     }).join('');
-    const grade = (r) => (r >= 78 ? 'A+' : r >= 66 ? 'A' : r >= 54 ? 'B' : r >= 42 ? 'C' : r >= 30 ? 'D' : 'E');
-    const rivals = st.world.teams.slice().sort((a, b) => b.rating - a.rating).slice(0, 30).map((t) => '<tr><td>' + tname(t) + '</td><td>' +
-        grade(t.rating) + '</td><td>' + (t.qr ? '<span class="tag a">Regional</span>' : '') + '</td></tr>').join('');
     const hist = st.history.slice().reverse().map((h) => '<tr><td>Season ' + h.season + '</td><td>' + D.game(h.game).name + '</td><td>' +
         h.events.map((x) => x.name.replace(' Championship', '') + ': ' + x.s.result).join(' · ') + (h.champion ? ' 🏆' : '') +
         (h.inspire ? ' 🌟 World Inspire' : '') + (h.coachCompass ? ' 🧭 Coach Compass' : '') + '</td><td>' +
@@ -73,8 +70,6 @@
         '"><div class="muted">September</div><b>Kickoff</b><div class="muted">' + (st.kickoff ? D.game(st.game).name : 'Game reveal') +
         '</div></div>' + cal + '</div></div>' + '<div class="card c12"><h3>The game</h3>' +
         (st.kickoff ? '<h2>' + D.game(st.game).name + '</h2>' + gameInfo(D.game(st.game)) : '<p class="muted">Revealed at kickoff.</p>') + '</div>' + oaCard(),
-      rivals: () => '<div class="card c12"><h3>Top programs in ' + (C.region().id === 'home' ? 'your region' : C.region().name) +
-      '</h3><div class="scroll"><table><tr><th>Team</th><th>Strength</th><th></th></tr>' + rivals + '</table></div></div>',
       offseason: () => offCard(),
       history: () => charts() + '<div class="card c12"><h3>Banners</h3>' +
       (st.banners.length ? bannerWall() : '<p class="muted">Win an event, the Inspire Award (a World Inspire Award is the biggest prize in the game) or the Compass Award to hang a banner here.</p>') +

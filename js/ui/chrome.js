@@ -11,7 +11,7 @@
     { id: 'robot', name: 'Robot', pages: [['build', 'Build'], ['skills', 'Skills'], ['shop', 'Parts & Shop'], ['workshop', 'Workshop']] },
     { id: 'team', name: 'Team', pages: [['team', 'Students'], ['mentors', 'Mentors']] },
     { id: 'program', name: 'Program', pages: [['program', 'Budget & sponsors'], ['growth', 'Growth'], ['invest', 'Invest'], ['alumni', 'Alumni']] },
-    { id: 'season', name: 'Season', pages: [['season', 'Calendar & game'], ['rivals', 'Rivals'], ['offseason', 'Offseason events'], ['history', 'History & banners'], ['achievements', 'Achievements']] },
+    { id: 'season', name: 'Season', pages: [['season', 'Calendar & game'], ['rivals', 'Rivals & scouting'], ['offseason', 'Offseason events'], ['history', 'History & banners'], ['achievements', 'Achievements']] },
   ];
   /** Old page ids from earlier versions and saves. */
   const ALIAS = { sponsors: 'program', inventory: 'shop' };

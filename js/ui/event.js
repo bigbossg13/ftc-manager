@@ -66,7 +66,7 @@
         seg('partner', st.partnerPlan.role, [['auto', 'Their call'], ['score', 'Score'], ['defend', 'Defend'], ['feed', 'Feed you']]) +
         '<div class="muted">You captain this alliance, so ' + E.team(ev, partnerId).num + ' takes your call.</div></td></tr>' : '';
       return note + '<h2>' + m.label + '</h2><p class="muted">You are on the <b class="' + (side ? 'bluec' : 'redc') + '">' +
-        (side ? 'blue' : 'red') + '</b> alliance. Set the match plan, then watch or simulate.</p>' +
+        (side ? 'blue' : 'red') + '</b> alliance. Set the match plan, then watch or simulate.</p>' + shared.matchOdds(ev, m) +
         '<div class="vs">' + allianceCard(ev, m.red, 0) + allianceCard(ev, m.blue, 1) + '</div>' +
         '<h3 style="margin-top:14px">Match plan</h3><table>' +
         '<tr><td>Autonomous</td><td>' + planSeg('auto', [['safe', 'Safe'], ['std', 'Standard'], ['bold', 'Ambitious']]) +
@@ -210,7 +210,7 @@
     return '<div class="grid"><div class="card c8"><div class="muted">' + ev.name +
       (ev.division ? ' · ' + ev.division + ' Division (' + ev.teams.length + ' of ' +
         E.others(ev).reduce((n, o) => n + o.teams.length, ev.teams.length) + ' teams)' : ' · ' + ev.teams.length + ' teams') + '</div>' + eventMain(ev) + '</div>' +
-      '<div class="c4">' + bracket + crewCard(ev) +
+      '<div class="c4">' + bracket + crewCard(ev) + shared.forecastCard(ev) +
       '<div class="card" style="margin-bottom:14px"><h3>Rankings</h3><div style="max-height:380px;overflow:auto"><table><tr><th>#</th><th>Team</th><th>W-L-T</th><th>RP</th><th>Avg</th></tr>' +
       ranks + '</table></div></div>' +
       (ev.feed.length ? '<div class="card"><h3>Event feed</h3><ul class="news">' +

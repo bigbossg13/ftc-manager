@@ -45,6 +45,8 @@
       case 'mentor': return st.mentors.length > 0;
       case 'robot': return hasRobot;
       case 'senior': return st.students.some((x) => x.grade >= 12);
+      case 'rival': return C.rivals().length > 0;
+      case 'rivalPoach': return st.mentors.length > 0 && C.rivals().some((x) => x.r.kind === 'poacher');
       case 'friends': return st.students.some((x) => x.friend);
       case 'benched': return st.students.length > C.ROLES.length;
       case 'space': return st.students.length < C.rosterCap();
@@ -60,9 +62,10 @@
     const offDrive = st.students.filter((x) => !C.ROLES.some((r) => dt[r] === x.id));
     const seniors = st.students.filter((x) => x.grade >= 12);
     const a = U.pick(st.students.filter((x) => x.friend && C.friendOf(x)).concat(null)) || st.students.find((x) => x.friend && C.friendOf(x));
-    return { friendA: a ? a.name : '', friendB: a ? C.friendOf(a).name : '', sponsor: st.sponsors.length ? U.pick(st.sponsors).name : '', mentor: st.mentors.length ? U.pick(st.mentors).name : '',
+    const v = { friendA: a ? a.name : '', friendB: a ? C.friendOf(a).name : '', sponsor: st.sponsors.length ? U.pick(st.sponsors).name : '', mentor: st.mentors.length ? U.pick(st.mentors).name : '',
       student: (offDrive.length ? U.pick(offDrive) : U.pick(st.students) || {}).name || '', senior: seniors.length ? U.pick(seniors).name : '',
       skill: U.pick(_.SKILLS) };
+    return Object.assign(v, C.rivalVars());
   }
   const SKILL_WORDS = { mech: 'mechanical work', soft: 'programming', drive: 'driving', biz: 'business and outreach' };
   function rollInbox(quiet) {
@@ -101,6 +104,9 @@
     if (fx.money) out.push((fx.money > 0 ? '+' : '−') + U.money(Math.abs(fx.money)));
     [['rep', 'reputation'], ['morale', 'morale'], ['rel', 'reliability'], ['practice', 'practice'], ['portfolio', 'portfolio'], ['outreach', 'outreach']].forEach((x) => { if (fx[x[0]]) out.push(sign(fx[x[0]]) + ' ' + x[1]); });
     if (fx.train) out.push('students learn');
+    if (fx.heat) out.push('rivalry ' + (fx.heat > 0 ? 'heats up' : 'cools'));
+    if (fx.scoutRival) out.push('scout the rival');
+    if (fx.loseMentor) out.push('the mentor leaves');
     if (fx.split) out.push('a friendship ends');
     if (fx.work) out.push((Object.keys(fx.work).length === D.SUBS.length ? 'all robot' : Object.keys(fx.work).map((id) => D.sub(id).name).join(', ')) +
         ' work −' + Math.round(Object.values(fx.work)[0] * 100) + '% this season');
@@ -137,6 +143,8 @@
       st.mentors.push({ id: _.newId('m'), name, bg: U.pick(D.MENTOR_BG), area, skill, minRep: 0, cost: 0 });
       C.news(name + ' joins as a volunteer ' + D.MENTOR_AREAS[area] + ' mentor, at no cost.');
     }
+    if (fx.heat && vars.rivalId) C.addHeat(vars.rivalId, fx.heat);
+    if (fx.scoutRival && vars.rivalId) st.scoutBook[vars.rivalId] = Math.min(15, (st.scoutBook[vars.rivalId] || 0) + fx.scoutRival);
     if (fx.split) st.students.filter((x) => x.name === vars.friendA || x.name === vars.friendB).forEach((x) => { x.friend = null; });
     if (fx.loseMentor) { const i = st.mentors.findIndex((m) => m.name === vars.mentor); if (i >= 0) C.dismiss(i); }
   }
