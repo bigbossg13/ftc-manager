@@ -1,10 +1,7 @@
 /* Headless autoplay: node tools/smoke.js [careers] [seasons] [qual|league] [difficulty] [region]
    Loads the game scripts without a browser and plays whole careers with a
    simple bot, to catch crashes and to eyeball balance. */
-const fs = require('fs'), path = require('path'), vm = require('vm');
-['core', 'data', 'world', 'match', 'event', 'career', 'advice'].forEach((f) =>
-  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' }));
-const G = globalThis.FTC, C = G.Career, D = G.Data;
+const G = require('./load.js')(), C = G.Career, D = G.Data;
 const careers = +process.argv[2] || 5, seasons = +process.argv[3] || 4, format = process.argv[4] || 'qual';
 const tally = {}, scores = [];
 const bump = (k) => { tally[k] = (tally[k] || 0) + 1; };

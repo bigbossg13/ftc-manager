@@ -1,10 +1,8 @@
 /* Checks the real-team profile: node tools/check-realteam.js
    Loads the game scripts without a browser, builds profiles for a few made-up
    team histories and starts a career from each, to catch crashes and odd numbers. */
-const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
-['core', 'data', 'world', 'match', 'event', 'career', 'advice', 'realteam'].forEach((f) =>
-  vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' }));
-const G = globalThis.FTC, R = G.RealTeam, C = G.Career;
+const assert = require('assert');
+const G = require('./load.js')(), R = G.RealTeam, C = G.Career;
 
 const q = (rank, count) => ({ tot: { value: 0, rank }, count });
 const teams = {
